@@ -1,0 +1,2490 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>VerreStock — Inventaire</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCZHLkMy15adTMoMFAjSe_4xwqiONdafTA",
+    authDomain: "stockverre-53068.firebaseapp.com",
+    projectId: "stockverre-53068",
+    storageBucket: "stockverre-53068.firebasestorage.app",
+    messagingSenderId: "64070623050",
+    appId: "1:64070623050:web:74db2141d7bbee529febb3"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const firestore = firebase.firestore();
+</script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --ink: #1a1612;
+    --paper: #f5f0e8;
+    --cream: #ede8de;
+    --glass: #7ab8c4;
+    --glass-light: #b8dde5;
+    --glass-dark: #3a7a8a;
+    --accent: #c4673a;
+    --accent-light: #e8a882;
+    --green: #4a8c5c;
+    --green-light: #a8d4b4;
+    --warn: #c49a3a;
+    --border: #c8c0b0;
+    --shadow: rgba(26,22,18,0.12);
+    --radius: 12px;
+    --radius-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 16px;
+  }
+
+  /* ── LAYOUT ── */
+  #app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  .topbar {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 0 16px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 8px var(--shadow);
+  }
+  .topbar-logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.25rem;
+    letter-spacing: 0.02em;
+  }
+  .topbar-logo span { color: var(--glass-light); font-style: italic; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; font-size: .85rem; }
+  .user-badge {
+    background: var(--glass-dark);
+    color: white;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: .78rem;
+    cursor: pointer;
+  }
+  .site-badge {
+    background: var(--accent);
+    color: white;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: .78rem;
+    cursor: pointer;
+  }
+
+  .nav-tabs {
+    display: flex;
+    background: var(--cream);
+    border-bottom: 2px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .nav-tabs::-webkit-scrollbar { display: none; }
+  .nav-tab {
+    padding: 12px 16px;
+    font-size: .82rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    color: #666;
+    transition: all .2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .nav-tab.active { border-bottom-color: var(--glass-dark); color: var(--glass-dark); }
+  .nav-tab:hover:not(.active) { background: var(--border); }
+  .nav-tab .icon { font-size: 1rem; }
+
+  .page { display: none; padding: 16px; flex: 1; }
+  .page.active { display: block; }
+
+  /* ── CARDS ── */
+  .card {
+    background: white;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 4px var(--shadow);
+  }
+  .card-title {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.1rem;
+    margin-bottom: 12px;
+    color: var(--ink);
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 16px;
+    border-radius: var(--radius-sm);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: .9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all .15s;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--glass-dark); color: white; }
+  .btn-primary:hover { background: var(--glass); }
+  .btn-accent { background: var(--accent); color: white; }
+  .btn-accent:hover { background: #a8562e; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-green:hover { background: #3a7a4c; }
+  .btn-outline { background: transparent; border: 1.5px solid var(--border); color: var(--ink); }
+  .btn-outline:hover { background: var(--cream); }
+  .btn-danger { background: #c43a3a; color: white; }
+  .btn-lg { padding: 14px 24px; font-size: 1rem; border-radius: var(--radius); }
+  .btn-sm { padding: 6px 12px; font-size: .8rem; }
+  .btn-icon { padding: 8px; border-radius: 50%; width: 36px; height: 36px; }
+  .btn-full { width: 100%; }
+
+  /* ── FORMS ── */
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: .82rem; font-weight: 500; margin-bottom: 5px; color: #555; }
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-family: 'DM Sans', sans-serif;
+    font-size: .95rem;
+    background: white;
+    transition: border-color .2s;
+    -webkit-appearance: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    outline: none;
+    border-color: var(--glass-dark);
+    box-shadow: 0 0 0 3px rgba(58,122,138,.12);
+  }
+  .form-textarea { resize: vertical; min-height: 80px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+  /* ── TABLES ── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+  th { background: var(--cream); padding: 8px 10px; text-align: left; font-size: .78rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #666; border-bottom: 2px solid var(--border); }
+  td { padding: 10px; border-bottom: 1px solid var(--cream); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #faf8f4; }
+
+  /* ── BADGES ── */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: .75rem; font-weight: 500; }
+  .badge-blue { background: var(--glass-light); color: var(--glass-dark); }
+  .badge-green { background: var(--green-light); color: #2a6c3c; }
+  .badge-orange { background: #f5d9c8; color: #a04020; }
+  .badge-gray { background: var(--cream); color: #666; }
+
+  /* ── INVENTORY SAISIE ── */
+  .inv-header {
+    background: var(--ink);
+    color: var(--paper);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 14px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .inv-step { font-family: 'DM Mono', monospace; font-size: .78rem; color: var(--glass-light); }
+  .inv-location-display {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.4rem;
+    text-align: center;
+    padding: 16px;
+    background: var(--glass-light);
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+    color: var(--ink);
+    border: 2px solid var(--glass);
+  }
+  .inv-article-name {
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .inv-article-dims {
+    font-family: 'DM Mono', monospace;
+    font-size: .85rem;
+    text-align: center;
+    color: #888;
+    margin-bottom: 16px;
+  }
+  .qty-control {
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    margin: 16px 0;
+  }
+  .qty-btn {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    border: none;
+    font-size: 1.6rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all .15s;
+    display: flex; align-items: center; justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .qty-btn:active { transform: scale(.9); }
+  .qty-minus { background: var(--cream); color: var(--ink); border: 2px solid var(--border); }
+  .qty-plus { background: var(--glass-dark); color: white; }
+  .qty-display {
+    font-family: 'DM Mono', monospace;
+    font-size: 2.8rem;
+    font-weight: 500;
+    min-width: 80px;
+    text-align: center;
+    background: white;
+    border: 2px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px;
+  }
+  .prev-count-hint {
+    background: #fff8e8;
+    border: 1px solid var(--warn);
+    border-radius: var(--radius-sm);
+    padding: 8px 12px;
+    font-size: .82rem;
+    color: #7a6020;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  /* ── QR CODE ── */
+  .qr-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .qr-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    text-align: center;
+    box-shadow: 0 1px 3px var(--shadow);
+  }
+  .qr-card canvas, .qr-card img { max-width: 100%; height: auto !important; }
+  .qr-label { font-size: .75rem; margin-top: 8px; font-weight: 600; color: var(--ink); word-break: break-word; }
+  .qr-sublabel { font-size: .68rem; color: #888; margin-top: 2px; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.5);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white;
+    border-radius: var(--radius);
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 8px 32px rgba(0,0,0,.2);
+  }
+  .modal-header {
+    padding: 16px 16px 12px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.1rem;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-body { padding: 16px; }
+  .modal-footer { padding: 12px 16px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+  .modal-close { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #999; }
+
+  /* ── LOGIN ── */
+  #login-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 32px 20px;
+    background: var(--ink);
+  }
+  .login-logo {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.5rem;
+    color: var(--paper);
+    margin-bottom: 8px;
+    letter-spacing: -.02em;
+  }
+  .login-logo span { color: var(--glass-light); font-style: italic; }
+  .login-sub { color: #888; font-size: .9rem; margin-bottom: 32px; }
+  .login-card {
+    background: white;
+    border-radius: var(--radius);
+    padding: 24px;
+    width: 100%;
+    max-width: 360px;
+  }
+
+  /* ── RECAP ── */
+  .recap-article {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 8px;
+    overflow: hidden;
+  }
+  .recap-article-header {
+    padding: 10px 14px;
+    background: var(--cream);
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer;
+  }
+  .recap-article-name { font-weight: 600; font-size: .9rem; }
+  .recap-article-total {
+    font-family: 'DM Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--glass-dark);
+  }
+  .recap-article-detail { padding: 0 14px; max-height: 0; overflow: hidden; transition: max-height .3s ease; }
+  .recap-article-detail.open { max-height: 400px; padding: 10px 14px; }
+  .recap-detail-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: .85rem; border-bottom: 1px solid var(--cream); }
+  .recap-detail-row:last-child { border-bottom: none; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: white;
+    padding: 10px 20px; border-radius: 20px;
+    font-size: .88rem; box-shadow: 0 4px 12px rgba(0,0,0,.3);
+    opacity: 0; pointer-events: none; z-index: 999;
+    transition: opacity .25s;
+    white-space: nowrap;
+  }
+  #toast.show { opacity: 1; }
+
+  /* ── MISC ── */
+  .empty-state { text-align: center; padding: 32px 16px; color: #999; font-size: .9rem; }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .divider { height: 1px; background: var(--border); margin: 16px 0; }
+  .text-muted { color: #888; font-size: .85rem; }
+  .text-mono { font-family: 'DM Mono', monospace; }
+  .flex { display: flex; }
+  .flex-between { display: flex; justify-content: space-between; align-items: center; }
+  .flex-end { display: flex; justify-content: flex-end; }
+  .gap-8 { gap: 8px; }
+  .mt-8 { margin-top: 8px; }
+  .mt-12 { margin-top: 12px; }
+  .session-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .session-date { font-family: 'DM Mono', monospace; font-size: .82rem; color: #888; }
+  .tag-site { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+
+  @media print {
+    /* Impression individuelle gérée via popup — pas d'impression directe de la page */
+    body * { visibility: hidden; }
+  }
+  .qr-print-btn {
+    margin-top: 8px;
+    width: 100%;
+    padding: 5px 0;
+    font-size: .72rem;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--cream);
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--ink);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    transition: background .15s;
+  }
+  .qr-print-btn:hover { background: var(--glass-light); }
+
+  @media (min-width: 600px) {
+    .page { padding: 20px 24px; max-width: 800px; margin: 0 auto; width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-logo">Verre<span>Stock</span></div>
+  <div class="login-sub">Gestion d'inventaire de plateaux de verre</div>
+  <div class="login-card">
+    <div class="form-group">
+      <label class="form-label">Utilisateur</label>
+      <select class="form-select" id="login-user-select">
+        <option value="">— Choisir un utilisateur —</option>
+      </select>
+    </div>
+    <div id="login-new-user" style="display:none;">
+      <div class="form-group">
+        <label class="form-label">Nouveau prénom / nom</label>
+        <input class="form-input" id="login-new-name" placeholder="Ex: Jean Dupont">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Site</label>
+      <select class="form-select" id="login-site-select">
+        <option value="">— Choisir un site —</option>
+      </select>
+    </div>
+    <button class="btn btn-primary btn-full btn-lg mt-12" onclick="login()">Connexion →</button>
+    <div class="divider"></div>
+    <button class="btn btn-outline btn-full btn-sm" onclick="toggleNewUser()">+ Créer un utilisateur</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="topbar-logo">Verre<span>Stock</span></div>
+    <div class="topbar-right">
+      <div id="firebase-status" style="font-size:.7rem;padding:3px 8px;border-radius:20px;background:#333;color:#aaa;" title="Statut Firebase">⬤ …</div>
+      <div class="site-badge" onclick="showModal('modal-change-site')" id="badge-site">Site</div>
+      <div class="user-badge" onclick="logout()" id="badge-user">User</div>
+    </div>
+  </div>
+
+  <div class="nav-tabs">
+    <div class="nav-tab active" data-page="page-inventaire" onclick="switchPage(this)"><span class="icon">📋</span>Inventaire</div>
+    <div class="nav-tab" data-page="page-articles" onclick="switchPage(this)"><span class="icon">🔲</span>Articles</div>
+    <div class="nav-tab" data-page="page-emplacements" onclick="switchPage(this)"><span class="icon">📍</span>Emplacements</div>
+    <div class="nav-tab" data-page="page-qrcode" onclick="switchPage(this)"><span class="icon">⬛</span>QR Codes</div>
+    <div class="nav-tab" data-page="page-recap" onclick="switchPage(this)"><span class="icon">📊</span>Récap</div>
+    <div class="nav-tab" data-page="page-admin" onclick="switchPage(this)"><span class="icon">⚙️</span>Admin</div>
+  </div>
+
+  <!-- PAGE INVENTAIRE -->
+  <div class="page active" id="page-inventaire">
+    <div id="inv-no-session">
+      <div class="card">
+        <div class="card-title">📋 Sessions d'inventaire</div>
+        <div id="sessions-list"></div>
+        <div class="mt-12">
+          <button class="btn btn-primary btn-full" onclick="createSession()">+ Nouvelle session d'inventaire</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="inv-active-session" style="display:none;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <div>
+          <div style="font-family:'DM Serif Display',serif;font-size:1.1rem;" id="inv-session-title">Session</div>
+          <div class="text-muted" id="inv-session-date"></div>
+        </div>
+        <div class="flex gap-8">
+          <button class="btn btn-outline btn-sm" onclick="closeSession()">← Sessions</button>
+          <button class="btn btn-green btn-sm" onclick="showRecapSession()">Récap 📊</button>
+          <button class="btn btn-accent btn-sm" id="btn-cloture-session" onclick="cloturerSessionActive()">🔒 Clôturer</button>
+        </div>
+      </div>
+
+      <!-- Formulaire de saisie par listes déroulantes -->
+      <div class="card" id="inv-saisie-form">
+        <div class="inv-header">
+          <span style="font-family:'DM Serif Display',serif;font-size:1rem;">Nouvelle saisie</span>
+          <button class="btn btn-outline btn-sm no-print" onclick="startQrScan()" style="color:#ccc;border-color:#555;font-size:.75rem;">📷 Scanner QR emplacement</button>
+        </div>
+        <div style="padding:16px;">
+
+          <!-- Sélection site -->
+          <div class="form-group">
+            <label class="form-label">🏭 Site</label>
+            <select class="form-select" id="saisie-site-select" onchange="onSaisiesSiteChanged()">
+              <option value="">— Choisir un site —</option>
+            </select>
+          </div>
+
+          <!-- Sélection emplacement -->
+          <div class="form-group">
+            <label class="form-label">📍 Emplacement</label>
+            <!-- Emplacement verrouillé par QR -->
+            <div id="saisie-location-qr-locked" style="display:none;background:var(--glass-light);border:2px solid var(--glass);border-radius:var(--radius-sm);padding:10px 14px;margin-bottom:6px;display:none;align-items:center;justify-content:space-between;gap:8px;">
+              <span style="font-family:'DM Serif Display',serif;font-size:1.1rem;" id="saisie-location-qr-name">—</span>
+              <button class="btn btn-outline btn-sm" onclick="unlockQrLocation()" style="white-space:nowrap;flex-shrink:0;font-size:.75rem;">🔓 Changer</button>
+            </div>
+            <div id="saisie-location-manual" style="display:flex;gap:8px;align-items:center;">
+              <select class="form-select" id="saisie-location-select" onchange="onSaisieLocationChanged()" style="flex:1;">
+                <option value="">— Choisir un emplacement —</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="openQuickCreateLocation()" title="Créer un emplacement" style="white-space:nowrap;flex-shrink:0;">＋</button>
+            </div>
+          </div>
+
+          <!-- Filtres article -->
+          <div class="form-row" style="margin-bottom:10px;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Type</label>
+              <select class="form-select" id="saisie-filter-type" onchange="populateSaisieArticles(document.getElementById('saisie-site-select').value)">
+                <option value="">Tous</option>
+                <option value="Feuilleté">Feuilleté</option>
+                <option value="Float">Float</option>
+                <option value="Trempé">Trempé</option>
+                <option value="Armé">Armé</option>
+                <option value="Miroir">Miroir</option>
+                <option value="Autre">Autre</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Plateau</label>
+              <select class="form-select" id="saisie-filter-plateau" onchange="populateSaisieArticles(document.getElementById('saisie-site-select').value)">
+                <option value="">Tous</option>
+                <option value="Grands plateaux">Grands plateaux</option>
+                <option value="Petits plateaux">Petits plateaux</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Sélection article -->
+          <div class="form-group">
+            <label class="form-label">🔲 Article</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select class="form-select" id="saisie-article-select" onchange="onSaisieArticleChanged()" style="flex:1;">
+                <option value="">— Choisir un article —</option>
+              </select>
+              <button class="btn btn-outline btn-sm" onclick="openQuickCreateArticle()" title="Créer un article" style="white-space:nowrap;flex-shrink:0;">＋</button>
+            </div>
+          </div>
+
+          <!-- Info article sélectionné -->
+          <div id="saisie-article-info" style="display:none;margin-bottom:12px;">
+            <div class="inv-article-dims" id="saisie-article-dims" style="margin-bottom:4px;text-align:center;"></div>
+            <!-- Historique article précédent inventaire -->
+            <div id="saisie-historique" style="display:none;background:#f0f8ff;border:1.5px solid var(--glass);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:8px;">
+              <div style="font-size:.75rem;font-weight:600;color:var(--glass-dark);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">📊 Cet article — inventaire précédent</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <div style="flex:1;background:white;border-radius:6px;padding:8px;text-align:center;min-width:110px;">
+                  <div style="font-size:.72rem;color:#888;margin-bottom:2px;">Total toutes localisations</div>
+                  <div id="hist-total" style="font-family:'DM Mono',monospace;font-size:1.4rem;font-weight:600;color:var(--glass-dark);">—</div>
+                </div>
+                <div style="flex:1;background:white;border-radius:6px;padding:8px;text-align:center;min-width:110px;" id="hist-loc-box">
+                  <div style="font-size:.72rem;color:#888;margin-bottom:2px;">Sur cet emplacement</div>
+                  <div id="hist-loc" style="font-family:'DM Mono',monospace;font-size:1.4rem;font-weight:600;color:var(--accent);">—</div>
+                </div>
+              </div>
+              <div style="font-size:.72rem;color:#aaa;margin-top:5px;text-align:right;" id="hist-session-label"></div>
+            </div>
+          </div>
+
+          <!-- Historique du chevalet (inventaire précédent, toujours visible si emplacement sélectionné) -->
+          <div id="saisie-hist-chevalet" style="display:none;margin-bottom:12px;background:#fff8f0;border:1.5px solid var(--accent-light);border-radius:var(--radius-sm);padding:10px 12px;">
+            <div style="font-size:.75rem;font-weight:600;color:var(--accent);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;">📋 Ce chevalet — inventaire précédent</div>
+            <div id="saisie-hist-chevalet-content" style="font-size:.83rem;"></div>
+            <div style="font-size:.7rem;color:#aaa;margin-top:5px;text-align:right;" id="saisie-hist-chevalet-label"></div>
+          </div>
+
+          <!-- Compteur quantité -->
+          <div class="qty-control">
+            <button class="qty-btn qty-minus" onclick="adjustQty(-1)">−</button>
+            <div class="qty-display" id="scan-qty">0</div>
+            <button class="qty-btn qty-plus" onclick="adjustQty(1)">+</button>
+          </div>
+          <input type="number" class="form-input" id="scan-qty-input" placeholder="Saisie directe..." oninput="setQtyDirect(this.value)" style="text-align:center;font-size:1.2rem;margin-bottom:16px;">
+
+          <button class="btn btn-green btn-full btn-lg" onclick="validateSaisieForm()">✓ Enregistrer la saisie</button>
+        </div>
+      </div>
+
+      <!-- QR Scanner (hidden) -->
+      <div class="card" id="inv-scan-mode" style="display:none;">
+        <div class="inv-header">
+          <span>Saisie rapide QR</span>
+          <button onclick="exitScanMode()" style="background:none;border:none;color:#aaa;font-size:1.2rem;cursor:pointer;">✕</button>
+        </div>
+        <div style="padding:16px;">
+          <div class="inv-location-display" id="scan-location-name">— Emplacement —</div>
+          <div class="inv-article-name" id="scan-article-name"></div>
+          <div class="inv-article-dims" id="scan-article-dims"></div>
+          <div class="prev-count-hint" id="scan-prev-count" style="display:none;"></div>
+          <div class="qty-control">
+            <button class="qty-btn qty-minus" onclick="adjustQty(-1)">−</button>
+            <div class="qty-display" id="scan-qty-qr">0</div>
+            <button class="qty-btn qty-plus" onclick="adjustQty(1)">+</button>
+          </div>
+          <input type="number" class="form-input" id="scan-qty-input-qr" placeholder="Saisie directe..." oninput="setQtyDirect(this.value)" style="text-align:center;font-size:1.2rem;margin-bottom:12px;">
+          <div class="flex gap-8">
+            <button class="btn btn-outline btn-full" onclick="exitScanMode()">← Retour</button>
+            <button class="btn btn-primary btn-full btn-lg" onclick="validateEntry()">✓ Valider</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="inv-entries-list"></div>
+    </div>
+  </div>
+
+  <!-- PAGE ARTICLES -->
+  <div class="page" id="page-articles">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <div style="font-family:'DM Serif Display',serif;font-size:1.2rem;">Articles</div>
+      <button class="btn btn-primary btn-sm" onclick="showModal_article_new()">+ Ajouter</button>
+    </div>
+    <div class="form-group">
+      <input class="form-input" id="article-search" placeholder="🔍 Rechercher..." oninput="renderArticles()">
+    </div>
+    <div id="articles-list"></div>
+  </div>
+
+  <!-- PAGE EMPLACEMENTS -->
+  <div class="page" id="page-emplacements">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <div style="font-family:'DM Serif Display',serif;font-size:1.2rem;">Emplacements</div>
+      <button class="btn btn-primary btn-sm" onclick="showModal('modal-location')">+ Créer</button>
+    </div>
+    <div id="locations-list"></div>
+  </div>
+
+  <!-- PAGE QR CODES -->
+  <div class="page" id="page-qrcode">
+    <div class="flex-between" style="margin-bottom:12px;">
+      <div style="font-family:'DM Serif Display',serif;font-size:1.2rem;">Générateur de QR Codes</div>
+      <button class="btn btn-outline btn-sm" onclick="printAllQR()">🖨️ Tout imprimer</button>
+    </div>
+    <div class="card">
+      <div class="form-group">
+        <label class="form-label">Filtrer par site</label>
+        <select class="form-select" id="qr-site-filter" onchange="renderQRCodes()">
+          <option value="">Tous les sites</option>
+        </select>
+      </div>
+    </div>
+    <div class="qr-grid" id="qr-grid"></div>
+  </div>
+
+  <!-- PAGE RECAP -->
+  <div class="page" id="page-recap">
+    <div style="font-family:'DM Serif Display',serif;font-size:1.2rem;margin-bottom:12px;">Récapitulatif</div>
+    <div class="card">
+      <div class="form-group">
+        <label class="form-label">Session</label>
+        <select class="form-select" id="recap-session-select" onchange="renderRecap()">
+          <option value="">Toutes les sessions</option>
+        </select>
+      </div>
+      <div id="recap-session-status" style="margin-bottom:10px;"></div>
+      <div class="form-group">
+        <label class="form-label">Site</label>
+        <select class="form-select" id="recap-site-filter" onchange="renderRecap()">
+          <option value="">Tous les sites</option>
+        </select>
+      </div>
+      <div class="flex gap-8" style="flex-wrap:wrap;">
+        <button class="btn btn-outline btn-sm" onclick="exportRecapCSV()">⬇️ Export CSV</button>
+        <button class="btn btn-outline btn-sm" onclick="exportRecapExcel()">📊 Export Excel</button>
+        <button class="btn btn-accent btn-sm" id="btn-cloture" onclick="cloturerSession()" style="display:none;">🔒 Clôturer l'inventaire</button>
+      </div>
+    </div>
+    <div id="recap-content"></div>
+  </div>
+
+  <!-- PAGE ADMIN -->
+  <div class="page" id="page-admin">
+    <div style="font-family:'DM Serif Display',serif;font-size:1.2rem;margin-bottom:12px;">Administration</div>
+
+    <div class="card">
+      <div class="card-title">👥 Utilisateurs</div>
+      <div id="admin-users-list"></div>
+      <button class="btn btn-outline btn-sm mt-8" onclick="showModal('modal-user')">+ Ajouter un utilisateur</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🏭 Sites</div>
+      <div id="admin-sites-list"></div>
+      <button class="btn btn-outline btn-sm mt-8" onclick="showModal('modal-site')">+ Ajouter un site</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📥 Import CSV</div>
+      <p class="text-muted" style="margin-bottom:12px;">Importer des articles depuis un fichier CSV (colonnes : nom, hauteur, largeur, site)</p>
+      <input type="file" id="csv-file" accept=".csv" onchange="importCSV(this)" class="form-input">
+    </div>
+
+    <div class="card">
+      <div class="card-title">💾 Données</div>
+      <div class="flex gap-8">
+        <button class="btn btn-outline btn-sm" onclick="exportData()">⬇️ Exporter JSON</button>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('import-file').click()">⬆️ Importer JSON</button>
+      </div>
+      <input type="file" id="import-file" accept=".json" style="display:none;" onchange="importData(this)">
+    </div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<!-- Modal Article -->
+<div class="modal-overlay" id="modal-article">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modal-article-title">Nouvel article</span>
+      <button class="modal-close" onclick="closeModal('modal-article')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="article-edit-id">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Code article *</label>
+          <input class="form-input" id="article-code" placeholder="Ex: 12010000">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Type de verre</label>
+          <select class="form-select" id="article-type">
+            <option value="Float">Float</option>
+            <option value="Feuilleté">Feuilleté</option>
+            <option value="Trempé">Trempé</option>
+            <option value="Armé">Armé</option>
+            <option value="Miroir">Miroir</option>
+            <option value="Autre">Autre</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Désignation *</label>
+        <input class="form-input" id="article-name" placeholder="Ex: 06 MM CLAIR">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Hauteur (mm)</label>
+          <input class="form-input" id="article-h" type="number" placeholder="3210">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Largeur (mm)</label>
+          <input class="form-input" id="article-w" type="number" placeholder="6000">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Format plateau</label>
+          <select class="form-select" id="article-plateau">
+            <option value="Grands plateaux">Grands plateaux</option>
+            <option value="Petits plateaux">Petits plateaux</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Site principal</label>
+          <select class="form-select" id="article-site">
+            <option value="">— Tous sites —</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <textarea class="form-textarea" id="article-notes" placeholder="Informations supplémentaires..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-article')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveArticle()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Location -->
+<div class="modal-overlay" id="modal-location">
+  <div class="modal">
+    <div class="modal-header">
+      <span id="modal-location-title">Nouvel emplacement</span>
+      <button class="modal-close" onclick="closeModal('modal-location')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="location-edit-id">
+      <div class="form-group">
+        <label class="form-label">Nom de l'emplacement *</label>
+        <input class="form-input" id="location-name" placeholder="Ex: Rack A1, Chevalet 3...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-select" id="location-type">
+          <option value="chevalet">Chevalet</option>
+          <option value="rack">Rack</option>
+          <option value="pupitre">Pupitre</option>
+          <option value="zone">Zone</option>
+          <option value="autre">Autre</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Site *</label>
+        <select class="form-select" id="location-site">
+          <option value="">— Choisir un site —</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" id="location-desc" placeholder="Localisation précise, notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-location')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveLocation()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal User -->
+<div class="modal-overlay" id="modal-user">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Nouvel utilisateur</span>
+      <button class="modal-close" onclick="closeModal('modal-user')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Prénom Nom *</label>
+        <input class="form-input" id="user-name" placeholder="Ex: Marie Martin">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Rôle</label>
+        <select class="form-select" id="user-role">
+          <option value="operateur">Opérateur</option>
+          <option value="responsable">Responsable</option>
+          <option value="admin">Administrateur</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-user')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveUser()">Créer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Site -->
+<div class="modal-overlay" id="modal-site">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Nouveau site</span>
+      <button class="modal-close" onclick="closeModal('modal-site')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Nom du site *</label>
+        <input class="form-input" id="site-name" placeholder="Ex: Brie-Comte-Robert">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Adresse</label>
+        <input class="form-input" id="site-address" placeholder="Adresse complète">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Couleur d'identification</label>
+        <input type="color" class="form-input" id="site-color" value="#3a7a8a" style="height:42px;">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-site')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveSite()">Créer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Change Site -->
+<div class="modal-overlay" id="modal-change-site">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Changer de site</span>
+      <button class="modal-close" onclick="closeModal('modal-change-site')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="change-site-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Quick Create Article (depuis saisie) -->
+<div class="modal-overlay" id="modal-quick-article">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Créer un article rapidement</span>
+      <button class="modal-close" onclick="closeModal('modal-quick-article')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Code</label>
+        <input class="form-input" id="qa-code" placeholder="Ex: 12030000">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Nom / Référence *</label>
+        <input class="form-input" id="qa-name" placeholder="Ex: 06 MM CLAIR">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Hauteur (mm)</label>
+          <input class="form-input" id="qa-h" type="number" placeholder="3210">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Largeur (mm)</label>
+          <input class="form-input" id="qa-w" type="number" placeholder="2550">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Type</label>
+          <select class="form-select" id="qa-type">
+            <option value="Feuilleté">Feuilleté</option>
+            <option value="Float">Float</option>
+            <option value="Trempé">Trempé</option>
+            <option value="Armé">Armé</option>
+            <option value="Miroir">Miroir</option>
+            <option value="Autre">Autre</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Plateau</label>
+          <select class="form-select" id="qa-plateau">
+            <option value="Grands plateaux">Grands plateaux</option>
+            <option value="Petits plateaux">Petits plateaux</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-quick-article')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveQuickArticle()">Créer & sélectionner</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Quick Create Location (depuis saisie) -->
+<div class="modal-overlay" id="modal-quick-location">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Créer un emplacement rapidement</span>
+      <button class="modal-close" onclick="closeModal('modal-quick-location')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Nom de l'emplacement *</label>
+        <input class="form-input" id="ql-name" placeholder="Ex: Rack A1, Chevalet 3...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-select" id="ql-type">
+          <option value="chevalet">Chevalet</option>
+          <option value="rack">Rack</option>
+          <option value="pupitre">Pupitre</option>
+          <option value="zone">Zone</option>
+          <option value="autre">Autre</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Site</label>
+        <select class="form-select" id="ql-site"></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-quick-location')">Annuler</button>
+      <button class="btn btn-primary" onclick="saveQuickLocation()">Créer & sélectionner</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Recap Session -->
+<div class="modal-overlay" id="modal-recap-session">
+  <div class="modal">
+    <div class="modal-header">
+      <span>Récap de session</span>
+      <button class="modal-close" onclick="closeModal('modal-recap-session')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-recap-content"></div>
+  </div>
+</div>
+
+<!-- QR Scanner hidden input -->
+<div style="position:fixed;bottom:-100px;left:0;">
+  <input id="qr-scanner-input" type="text" autocomplete="off" autocorrect="off" style="opacity:0;width:1px;height:1px;" onkeydown="handleQrInput(event)">
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+//  DATA LAYER — Firebase Firestore (sync temps réel)
+// ══════════════════════════════════════════════
+const DB_KEY = 'verrestock_v1';
+const FS_DOC = firestore.collection('verrestock').doc('db');
+
+// Nettoie les données avant envoi Firestore (pas d'undefined, pas de classes)
+function sanitize(db) {
+  return JSON.parse(JSON.stringify(db));
+}
+
+// Sauvegarde locale + Firestore
+function saveDB(db) {
+  localStorage.setItem(DB_KEY, JSON.stringify(db));
+  FS_DOC.set(sanitize(db)).catch(e => console.warn('Firestore save failed:', e));
+}
+
+// Chargement initial depuis localStorage (affichage rapide)
+function loadDB() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(DB_KEY));
+    const def = defaultDB();
+    if (!stored) return def;
+    // Les articles du code REMPLACENT toujours ceux en cache — c'est la source de vérité
+    stored.articles = def.articles;
+    return stored;
+  } catch { return defaultDB(); }
+}
+
+// Écoute en temps réel Firestore → met à jour l'UI dès qu'un autre appareil modifie
+function setFirebaseStatus(ok, msg) {
+  const el = document.getElementById('firebase-status');
+  if (!el) return;
+  el.textContent = (ok ? '⬤ ' : '⬤ ') + msg;
+  el.style.background = ok ? '#1a4a2a' : '#4a1a1a';
+  el.style.color = ok ? '#4adb7a' : '#db4a4a';
+}
+
+function startRealtimeSync() {
+  setFirebaseStatus(false, 'Connexion…');
+  FS_DOC.onSnapshot(snap => {
+    setFirebaseStatus(true, 'Firebase OK');
+    if (!snap.exists) {
+      // Première utilisation : pousser les données locales vers Firebase
+      console.log('Firebase vide — initialisation avec données locales');
+      FS_DOC.set(sanitize(DB)).catch(e => console.warn('Init Firebase failed:', e));
+      return;
+    }
+    const remote = snap.data();
+    if (!remote) return;
+
+    // Fusionner les saisies (entries) : priorité au plus récent par timestamp
+    const localEntryMap = {};
+    DB.entries.forEach(e => { localEntryMap[`${e.sessionId}_${e.locationId}_${e.articleId}`] = e; });
+    (remote.entries || []).forEach(e => {
+      const key = `${e.sessionId}_${e.locationId}_${e.articleId}`;
+      if (!localEntryMap[key] || e.ts > localEntryMap[key].ts) localEntryMap[key] = e;
+    });
+    DB.entries = Object.values(localEntryMap);
+
+    // Fusionner sessions, locations, users, sites (union par id)
+    ['sessions','locations','users','sites'].forEach(k => {
+      const ids = new Set(DB[k].map(x => x.id));
+      (remote[k] || []).forEach(x => { if (!ids.has(x.id)) DB[k].push(x); });
+    });
+
+    // Articles : on garde TOUJOURS ceux du code (la référence Excel)
+    // On ne fusionne pas depuis Firebase pour les articles
+
+    localStorage.setItem(DB_KEY, JSON.stringify(DB));
+    // Toujours pousser les articles du code vers Firebase pour les autres appareils
+    FS_DOC.set(sanitize(DB)).catch(() => {});
+  }, err => {
+    setFirebaseStatus(false, 'Hors ligne');
+    console.warn('Sync temps réel échouée:', err);
+  });
+}
+
+// Compatibilité : manualSync reste disponible
+async function mergeAndSyncDB() { /* géré par onSnapshot */ }
+async function manualSync() {
+  toast('⏳ Forçage de la synchronisation...');
+  FS_DOC.set(sanitize(DB))
+    .then(() => toast('✅ Données envoyées vers Firebase'))
+    .catch(() => toast('❌ Échec — vérifiez votre connexion'));
+}
+
+function defaultDB() {
+  return {
+    users: [
+      { id: 'u1', name: 'Admin', role: 'admin' }
+    ],
+    sites: [
+      { id: 's1', name: 'Brie-Comte-Robert', address: '', color: '#3a7a8a' },
+      { id: 's2', name: 'Sarcelles', address: '', color: '#c4673a' }
+    ],
+    locations: [],
+    articles: [{"id": "art_12010000_GRAND_PLATEAU_6000x3210", "code": "12010000", "name": "04 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010001_GRAND_PLATEAU_6000x3210", "code": "12010001", "name": "04 MM EXTRA BLANC", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13000000_GRAND_PLATEAU_6000x3210", "code": "13000000", "name": "04 MM GLACE ARGENTEE CLAIRE", "type": "Miroir", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12020000_GRAND_PLATEAU_6000x3210", "code": "12020000", "name": "05 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030004_GRAND_PLATEAU_6000x3210", "code": "12030004", "name": "06 MM BRONZE", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030000_GRAND_PLATEAU_6000x3210", "code": "12030000", "name": "06 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040000_GRAND_PLATEAU_6000x3210", "code": "12040000", "name": "08 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040002_GRAND_PLATEAU_6000x3210", "code": "12040002", "name": "08 MM DEPOLI ACIDE", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040001_GRAND_PLATEAU_6000x3210", "code": "12040001", "name": "08 MM EXTRA BLANC", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050000_GRAND_PLATEAU_6000x3210", "code": "12050000", "name": "10 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050001_GRAND_PLATEAU_6000x3210", "code": "12050001", "name": "10 MM EXTRA BLANC", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12060000_GRAND_PLATEAU_6000x3210", "code": "12060000", "name": "12 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12060001_GRAND_PLATEAU_6000x3210", "code": "12060001", "name": "12 MM EXTRA BLANC", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12060002_GRAND_PLATEAU_6000x3210", "code": "12060002", "name": "12 MM PLANIBEL LINEA AZZURA", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12070000_GRAND_PLATEAU_6000x3210", "code": "12070000", "name": "15 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10050000_GRAND_PLATEAU_6000x3210", "code": "10050000", "name": "FEUILLETE   55/1", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10100000_GRAND_PLATEAU_6000x3210", "code": "10100000", "name": "FEUILLETE 10.10/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10100001_GRAND_PLATEAU_6000x3210", "code": "10100001", "name": "FEUILLETE 10.10/2 EXTRA CLAIR", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10100002_GRAND_PLATEAU_6000x3210", "code": "10100002", "name": "FEUILLETE 10.10/2 EXTRABLANC ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10100004_GRAND_PLATEAU_6000x3210", "code": "10100004", "name": "FEUILLETE 10.10/2 SUNGUARD HD NEUTRAL 67 EXTRABLANC ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10110000_GRAND_PLATEAU_6000x3210", "code": "10110000", "name": "FEUILLETE 12.12/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10110001_GRAND_PLATEAU_6000x3210", "code": "10110001", "name": "FEUILLETE 12.12/2 EXTRA CLAIR", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10110003_GRAND_PLATEAU_6000x3210", "code": "10110003", "name": "FEUILLETE 12.12/2 OPALE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10000000_GRAND_PLATEAU_6000x3210", "code": "10000000", "name": "FEUILLETE 33/1", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10010000_GRAND_PLATEAU_6000x3210", "code": "10010000", "name": "FEUILLETE 33/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10010003_GRAND_PLATEAU_6000x3210", "code": "10010003", "name": "FEUILLETE 33/2  OPALE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030001_GRAND_PLATEAU_6000x3210", "code": "10030001", "name": "FEUILLETE 44 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030021_GRAND_PLATEAU_6000x3210", "code": "10030021", "name": "FEUILLETE 44 /2 SUNERGY CLAIR", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10020000_GRAND_PLATEAU_6000x3210", "code": "10020000", "name": "FEUILLETE 44/1", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030000_GRAND_PLATEAU_6000x3210", "code": "10030000", "name": "FEUILLETE 44/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030002_GRAND_PLATEAU_6000x3210", "code": "10030002", "name": "FEUILLETE 44/2 ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030003_GRAND_PLATEAU_6000x3210", "code": "10030003", "name": "FEUILLETE 44/2 OPALE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11100000_GRAND_PLATEAU_6000x3210", "code": "11100000", "name": "FEUILLETE 44/6 ANTI-VANDALISME CLASSE P5A", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11100001_GRAND_PLATEAU_6000x3210", "code": "11100001", "name": "FEUILLETE 44/6 EXTRABLANC ANTI-VAND.CL.P5A", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10040022_GRAND_PLATEAU_6000x3210", "code": "10040022", "name": "FEUILLETE 46 /2 SUNERGY CLAIR", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060002_GRAND_PLATEAU_6000x3210", "code": "10060002", "name": "FEUILLETE 55 /2 ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060001_GRAND_PLATEAU_6000x3210", "code": "10060001", "name": "FEUILLETE 55 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060006_GRAND_PLATEAU_6000x3210", "code": "10060006", "name": "FEUILLETE 55 /2 EXTRABLANC  ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060000_GRAND_PLATEAU_6000x3210", "code": "10060000", "name": "FEUILLETE 55/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060003_GRAND_PLATEAU_6000x3210", "code": "10060003", "name": "FEUILLETE 55/2 OPALE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10080002_GRAND_PLATEAU_6000x3210", "code": "10080002", "name": "FEUILLETE 66 /2 ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10080001_GRAND_PLATEAU_6000x3210", "code": "10080001", "name": "FEUILLETE 66 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10080006_GRAND_PLATEAU_6000x3210", "code": "10080006", "name": "FEUILLETE 66 /2 EXTRABLANC  ACOUSTIQUE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10080000_GRAND_PLATEAU_6000x3210", "code": "10080000", "name": "FEUILLETE 66/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10080003_GRAND_PLATEAU_6000x3210", "code": "10080003", "name": "FEUILLETE 66/2 OPALE", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11130000_GRAND_PLATEAU_6000x3210", "code": "11130000", "name": "FEUILLETE 66/8 ANTI-VANDALISME CLASSE P6B", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11130001_GRAND_PLATEAU_6000x3210", "code": "11130001", "name": "FEUILLETE 66/8 EXTRABLANC ANTI-VANDALISME P6B", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10090001_GRAND_PLATEAU_6000x3210", "code": "10090001", "name": "FEUILLETE 88 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10090000_GRAND_PLATEAU_6000x3210", "code": "10090000", "name": "FEUILLETE 88/2", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11170000_GRAND_PLATEAU_6000x3210", "code": "11170000", "name": "FEUILLETE 88/6", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11170003_GRAND_PLATEAU_6000x3210", "code": "11170003", "name": "FEUILLETE 88/6 CLARITY ANTI-VANDALISME", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11170001_GRAND_PLATEAU_6000x3210", "code": "11170001", "name": "FEUILLETE 88/6 EXTRABLANC", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 6000, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12060002_GRAND_PLATEAU_5500x3210", "code": "12060002", "name": "12 MM PLANIBEL LINEA AZZURA", "type": "Float", "plateau": "Grands plateaux", "w": 5500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040000_GRAND_PLATEAU_5100x3210", "code": "12040000", "name": "08 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 5100, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050000_GRAND_PLATEAU_5100x3210", "code": "12050000", "name": "10 MM CLAIR", "type": "Float", "plateau": "Grands plateaux", "w": 5100, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12070001_GRAND_PLATEAU_5100x3210", "code": "12070001", "name": "15 MM EXTRABLANC", "type": "Float", "plateau": "Grands plateaux", "w": 5100, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10090001_GRAND_PLATEAU_5100x3210", "code": "10090001", "name": "FEUILLETE 88 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Grands plateaux", "w": 5100, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11170004_PETITS_PLATEAUX_4500x3210", "code": "11170004", "name": "FEUILLETE 10,10/8 EXTRA BLANC", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10100000_PETITS_PLATEAUX_4500x3210", "code": "10100000", "name": "FEUILLETE 10.10/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10100001_PETITS_PLATEAUX_4500x3210", "code": "10100001", "name": "FEUILLETE 10.10/2 EXTRA CLAIR", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10110000_PETITS_PLATEAUX_4500x3210", "code": "10110000", "name": "FEUILLETE 12.12/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10110001_PETITS_PLATEAUX_4500x3210", "code": "10110001", "name": "FEUILLETE 12.12/2 EXTRA CLAIR", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10090000_PETITS_PLATEAUX_4500x3210", "code": "10090000", "name": "FEUILLETE 88/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11170002_PETITS_PLATEAUX_4500x3210", "code": "11170002", "name": "FEUILLETE 88/8 EXTRABLANC", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 4500, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010004_PETITS_PLATEAUX_2550x3210", "code": "12010004", "name": "04 MM BRONZE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010000_PETITS_PLATEAUX_2550x3210", "code": "12010000", "name": "04 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010001_PETITS_PLATEAUX_2550x3210", "code": "12010001", "name": "04 MM EXTRA BLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13000027_PETITS_PLATEAUX_2550x3210", "code": "13000027", "name": "04 MM GLACE ARGENTEE ANTI-ECLATS", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13000014_PETITS_PLATEAUX_2550x3210", "code": "13000014", "name": "04 MM GLACE ARGENTEE ANTIQUE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13000015_PETITS_PLATEAUX_2550x3210", "code": "13000015", "name": "04 MM GLACE ARGENTEE ANTIQUE BRONZE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13000000_PETITS_PLATEAUX_2550x3210", "code": "13000000", "name": "04 MM GLACE ARGENTEE CLAIRE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010031_PETITS_PLATEAUX_2550x3210", "code": "12010031", "name": "04 MM LACOBEL PURE WHITE RAL 9003", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010037_PETITS_PLATEAUX_2550x3210", "code": "12010037", "name": "04 MM LACOBEL PURE WHITE RAL 9003 SAFE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010045_PETITS_PLATEAUX_2550x3210", "code": "12010045", "name": "04 MM LACOBEL WHITE SOFT RAL 9010", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010029_PETITS_PLATEAUX_2550x3210", "code": "12010029", "name": "04 MM MATELUX", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010059_PETITS_PLATEAUX_2550x3210", "code": "12010059", "name": "04MM WHITE TRAFIC 9016", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12020000_PETITS_PLATEAUX_2550x3210", "code": "12020000", "name": "05 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12020001_PETITS_PLATEAUX_2550x3210", "code": "12020001", "name": "05 MM EXTRABLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030004_PETITS_PLATEAUX_2550x3210", "code": "12030004", "name": "06 MM BRONZE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030000_PETITS_PLATEAUX_2550x3210", "code": "12030000", "name": "06 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12300000_PETITS_PLATEAUX_2550x3210", "code": "12300000", "name": "06 MM CLARITY", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030058_PETITS_PLATEAUX_2550x3210", "code": "12030058", "name": "06 MM DEPOLI ACIDE EXTRABLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030001_PETITS_PLATEAUX_2550x3210", "code": "12030001", "name": "06 MM EXTRA BLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010027_PETITS_PLATEAUX_2550x3210", "code": "13010027", "name": "06 MM GLACE ARGENTEE ANTI-ECLATS", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010007_PETITS_PLATEAUX_2550x3210", "code": "13010007", "name": "06 MM GLACE ARGENTEE ANTIQUE BRONZE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010004_PETITS_PLATEAUX_2550x3210", "code": "13010004", "name": "06 MM GLACE ARGENTEE BRONZE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010000_PETITS_PLATEAUX_2550x3210", "code": "13010000", "name": "06 MM GLACE ARGENTEE CLAIRE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010001_PETITS_PLATEAUX_2550x3210", "code": "13010001", "name": "06 MM GLACE ARGENTEE EXTRABLANC", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010013_PETITS_PLATEAUX_2550x3210", "code": "13010013", "name": "06 MM GLACE ARGENTEE GRIS", "type": "Miroir", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030013_PETITS_PLATEAUX_2550x3210", "code": "12030013", "name": "06 MM GRIS", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030031_PETITS_PLATEAUX_2550x3210", "code": "12030031", "name": "06 MM LACOBEL PURE WHITE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030040_PETITS_PLATEAUX_2550x3210", "code": "12030040", "name": "06 MM LACOBEL PURE WHITE SAFE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030009_PETITS_PLATEAUX_2550x3210", "code": "12030009", "name": "06 MM SATINOVO", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040004_PETITS_PLATEAUX_2550x3210", "code": "12040004", "name": "08 MM BRONZE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040000_PETITS_PLATEAUX_2550x3210", "code": "12040000", "name": "08 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040027_PETITS_PLATEAUX_2550x3210", "code": "12040027", "name": "08 MM DARK GREY", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040007_PETITS_PLATEAUX_2550x3210", "code": "12040007", "name": "08 MM DEPOLI ACIDE EXTRABLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040001_PETITS_PLATEAUX_2550x3210", "code": "12040001", "name": "08 MM EXTRA BLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040005_PETITS_PLATEAUX_2550x3210", "code": "12040005", "name": "08 MM EXTRABLANC TIMELESS", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040013_PETITS_PLATEAUX_2550x3210", "code": "12040013", "name": "08 MM GRIS", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010024_PETITS_PLATEAUX_2550x3210", "code": "12010024", "name": "08 MM MIRASTAR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030019_PETITS_PLATEAUX_2550x3210", "code": "12030019", "name": "08 MM SATINOVO", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040003_PETITS_PLATEAUX_2550x3210", "code": "12040003", "name": "08 MM TIMELESS", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050004_PETITS_PLATEAUX_2550x3210", "code": "12050004", "name": "10 MM BRONZE", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050000_PETITS_PLATEAUX_2550x3210", "code": "12050000", "name": "10 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050001_PETITS_PLATEAUX_2550x3210", "code": "12050001", "name": "10 MM EXTRA BLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030020_PETITS_PLATEAUX_2550x3210", "code": "12030020", "name": "10 MM SATINOVO", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050003_PETITS_PLATEAUX_2550x3210", "code": "12050003", "name": "10 MM TIMELESS", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050005_PETITS_PLATEAUX_2550x3210", "code": "12050005", "name": "10 MM TIMELESS EXTRABLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12060000_PETITS_PLATEAUX_2550x3210", "code": "12060000", "name": "12 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12060001_PETITS_PLATEAUX_2550x3210", "code": "12060001", "name": "12 MM EXTRA BLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12070000_PETITS_PLATEAUX_2550x3210", "code": "12070000", "name": "15 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10010000_PETITS_PLATEAUX_2550x3210", "code": "10010000", "name": "FEUILLETE 33/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10010003_PETITS_PLATEAUX_2550x3210", "code": "10010003", "name": "FEUILLETE 33/2  OPALE", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030001_PETITS_PLATEAUX_2550x3210", "code": "10030001", "name": "FEUILLETE 44 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030000_PETITS_PLATEAUX_2550x3210", "code": "10030000", "name": "FEUILLETE 44/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030012_PETITS_PLATEAUX_2550x3210", "code": "10030012", "name": "FEUILLETE 44/2 G200", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10030003_PETITS_PLATEAUX_2550x3210", "code": "10030003", "name": "FEUILLETE 44/2 OPALE", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11100000_PETITS_PLATEAUX_2550x3210", "code": "11100000", "name": "FEUILLETE 44/6 ANTI-VANDALISME CLASSE P5A", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11100001_PETITS_PLATEAUX_2550x3210", "code": "11100001", "name": "FEUILLETE 44/6 EXTRABLANC ANTI-VAND.CL.P5A", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060001_PETITS_PLATEAUX_2550x3210", "code": "10060001", "name": "FEUILLETE 55 /2 EXTRABLANC", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060000_PETITS_PLATEAUX_2550x3210", "code": "10060000", "name": "FEUILLETE 55/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10060003_PETITS_PLATEAUX_2550x3210", "code": "10060003", "name": "FEUILLETE 55/2 OPALE", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_10080000_PETITS_PLATEAUX_2550x3210", "code": "10080000", "name": "FEUILLETE 66/2", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_11130000_PETITS_PLATEAUX_2550x3210", "code": "11130000", "name": "FEUILLETE 66/8 ANTI-VANDALISME CLASSE P6B", "type": "Feuilleté", "plateau": "Petits plateaux", "w": 2550, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030056_PETITS_PLATEAUX_2400x3210", "code": "12030056", "name": "06 MM LAQUE DL294 BLEU CIEL", "type": "Float", "plateau": "Petits plateaux", "w": 2400, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010038_PETITS_PLATEAUX_2250x3210", "code": "12010038", "name": "04 MM LACOBEL BEIGE LIGHT SAFE", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12010043_PETITS_PLATEAUX_2250x3210", "code": "12010043", "name": "04 MM LACOBEL WHITE EXTRASOFT 9110", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12020000_PETITS_PLATEAUX_2250x3210", "code": "12020000", "name": "05 MM CLAIR", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030027_PETITS_PLATEAUX_2250x3210", "code": "12030027", "name": "06 MM DARK GREY", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13010000_PETITS_PLATEAUX_2250x3210", "code": "13010000", "name": "06 MM GLACE ARGENTEE CLAIRE", "type": "Miroir", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030062_PETITS_PLATEAUX_2250x3210", "code": "12030062", "name": "06 MM LUNARIS S", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030061_PETITS_PLATEAUX_2250x3210", "code": "12030061", "name": "06 MM LUNARIS T", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030009_PETITS_PLATEAUX_2250x3210", "code": "12030009", "name": "06 MM SATINOVO", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12040003_PETITS_PLATEAUX_2250x3210", "code": "12040003", "name": "08 MM TIMELESS", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12050027_PETITS_PLATEAUX_2250x3210", "code": "12050027", "name": "10 MM DARK GREY", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12030020_PETITS_PLATEAUX_2250x3210", "code": "12030020", "name": "10 MM SATINOVO", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12070001_PETITS_PLATEAUX_2250x3210", "code": "12070001", "name": "15 MM EXTRABLANC", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_12070003_PETITS_PLATEAUX_2250x3210", "code": "12070003", "name": "19 MM PLANIBEL LINEA AZZURA", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_99999991_PETITS_PLATEAUX_2250x3210", "code": "99999991", "name": "25MM PLANIBEL LINEA AZZURA", "type": "Float", "plateau": "Petits plateaux", "w": 2250, "h": 3210, "siteId": null, "notes": ""}, {"id": "art_13070040_PETITS_PLATEAUX_3300x2040", "code": "13070040", "name": "VERRE ARME G.M", "type": "Float", "plateau": "Petits plateaux", "w": 3300, "h": 2040, "siteId": null, "notes": ""}, {"id": "art_13080041_PETITS_PLATEAUX_3300x2040", "code": "13080041", "name": "VERRE ARME P.M", "type": "Float", "plateau": "Petits plateaux", "w": 3300, "h": 2040, "siteId": null, "notes": ""}, {"id": "art_12030059_PETITS_PLATEAUX_1850x3350", "code": "12030059", "name": "04 MM RAYWALL 45", "type": "Float", "plateau": "Petits plateaux", "w": 1850, "h": 3350, "siteId": null, "notes": ""}, {"id": "art_12030026_PETITS_PLATEAUX_1850x3350", "code": "12030026", "name": "04 MM RAYWALL 90T", "type": "Float", "plateau": "Petits plateaux", "w": 1850, "h": 3350, "siteId": null, "notes": ""}, {"id": "art_12030005_PETITS_PLATEAUX_1850x3350", "code": "12030005", "name": "06 MM FLUTE", "type": "Float", "plateau": "Petits plateaux", "w": 1850, "h": 3350, "siteId": null, "notes": ""}, {"id": "art_12040014_PETITS_PLATEAUX_1850x3350", "code": "12040014", "name": "08 MM RAYWALL 90T", "type": "Float", "plateau": "Petits plateaux", "w": 1850, "h": 3350, "siteId": null, "notes": ""}, {"id": "art_12030003_PETITS_PLATEAUX_3350x1610", "code": "12030003", "name": "04 MM FLUTE", "type": "Float", "plateau": "Petits plateaux", "w": 3350, "h": 1610, "siteId": null, "notes": ""}, {"id": "art_12030005_PETITS_PLATEAUX_1610x3350", "code": "12030005", "name": "06 MM FLUTE", "type": "Float", "plateau": "Petits plateaux", "w": 1610, "h": 3350, "siteId": null, "notes": ""}, {"id": "art_12010006_PETITS_PLATEAUX_1650x3200", "code": "12010006", "name": "04 MM ESTRIADO", "type": "Float", "plateau": "Petits plateaux", "w": 1650, "h": 3200, "siteId": null, "notes": ""}, {"id": "art_12030003_PETITS_PLATEAUX_2540x1610", "code": "12030003", "name": "04 MM FLUTE", "type": "Float", "plateau": "Petits plateaux", "w": 2540, "h": 1610, "siteId": null, "notes": ""}, {"id": "art_16040121_PETITS_PLATEAUX_927x2034", "code": "16040121", "name": "PORTE CLARIT 927", "type": "Autre", "plateau": "Petits plateaux", "w": 927, "h": 2034, "siteId": null, "notes": ""}, {"id": "art_16040120_PETITS_PLATEAUX_827x2034", "code": "16040120", "name": "PORTE CLARIT 827", "type": "Autre", "plateau": "Petits plateaux", "w": 827, "h": 2034, "siteId": null, "notes": ""}],
+    sessions: [],
+    entries: []   // { id, sessionId, locationId, articleId, qty, userId, ts }
+  };
+}
+
+let DB = loadDB();
+let currentUser = null;
+let currentSite = null;
+let activeSession = null;
+let scanQty = 0;
+let scanLocationId = null;
+let scanArticleQueue = [];
+let scanArticleIdx = 0;
+let qrBuffer = '';
+let qrTimeout = null;
+
+// ══════════════════════════════════════════════
+//  HELPERS
+// ══════════════════════════════════════════════
+function uid() { return Math.random().toString(36).slice(2) + Date.now().toString(36); }
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showModal(id) {
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function formatDate(ts) {
+  return new Date(ts).toLocaleString('fr-FR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+function getSite(id) { return DB.sites.find(s => s.id === id); }
+function getLocation(id) { return DB.locations.find(l => l.id === id); }
+function getArticle(id) { return DB.articles.find(a => a.id === id); }
+function getSession(id) { return DB.sessions.find(s => s.id === id); }
+
+// ══════════════════════════════════════════════
+//  LOGIN
+// ══════════════════════════════════════════════
+function initLogin() {
+  const userSel = document.getElementById('login-user-select');
+  const siteSel = document.getElementById('login-site-select');
+  userSel.innerHTML = '<option value="">— Choisir un utilisateur —</option>' +
+    DB.users.map(u => `<option value="${u.id}">${u.name} (${u.role})</option>`).join('');
+  siteSel.innerHTML = '<option value="">— Choisir un site —</option>' +
+    DB.sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+}
+
+function toggleNewUser() {
+  const el = document.getElementById('login-new-user');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function login() {
+  const userId = document.getElementById('login-user-select').value;
+  const siteId = document.getElementById('login-site-select').value;
+  const newName = document.getElementById('login-new-name').value.trim();
+
+  let uid_user = userId;
+  if (newName && !userId) {
+    const nu = { id: uid(), name: newName, role: 'operateur' };
+    DB.users.push(nu);
+    saveDB(DB);
+    uid_user = nu.id;
+  }
+
+  if (!uid_user) { alert('Choisissez ou créez un utilisateur.'); return; }
+  if (!siteId) { alert('Choisissez un site.'); return; }
+
+  currentUser = DB.users.find(u => u.id === uid_user);
+  currentSite = getSite(siteId);
+
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('badge-user').textContent = currentUser.name;
+  updateSiteBadge();
+  initApp();
+}
+
+function logout() {
+  if (!confirm('Se déconnecter ?')) return;
+  currentUser = null; currentSite = null; activeSession = null;
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  initLogin();
+}
+
+function updateSiteBadge() {
+  const b = document.getElementById('badge-site');
+  b.textContent = currentSite ? currentSite.name : '—';
+  if (currentSite) b.style.background = currentSite.color;
+}
+
+// ══════════════════════════════════════════════
+//  APP INIT
+// ══════════════════════════════════════════════
+async function initApp() {
+  // Sync cloud data on load
+  await mergeAndSyncDB();
+  renderSessions();
+  renderArticles();
+  renderLocations();
+  renderQRCodes();
+  renderAdminUsers();
+  renderAdminSites();
+  populateSelects();
+  renderRecap();
+}
+
+function populateSelects() {
+  // Article site select
+  const opts = '<option value="">— Tous sites —</option>' + DB.sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('article-site').innerHTML = opts;
+
+  // Location site select
+  const opts2 = '<option value="">— Choisir un site —</option>' + DB.sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  document.getElementById('location-site').innerHTML = opts2;
+
+  // QR filter
+  document.getElementById('qr-site-filter').innerHTML = '<option value="">Tous les sites</option>' +
+    DB.sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+  // Recap session
+  document.getElementById('recap-session-select').innerHTML = '<option value="">Toutes les sessions</option>' +
+    [...DB.sessions].reverse().map(s => `<option value="${s.id}">${s.name} — ${formatDate(s.ts)}</option>`).join('');
+
+  // Recap site filter
+  document.getElementById('recap-site-filter').innerHTML = '<option value="">Tous les sites</option>' +
+    DB.sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+  // Change site modal
+  document.getElementById('change-site-list').innerHTML = DB.sites.map(s =>
+    `<div class="session-card" style="cursor:pointer;" onclick="changeSite('${s.id}')">
+      <span>${s.name}</span>
+      <span class="badge" style="background:${s.color};color:white;">${s.name.slice(0,3).toUpperCase()}</span>
+    </div>`
+  ).join('');
+}
+
+function changeSite(id) {
+  currentSite = getSite(id);
+  updateSiteBadge();
+  closeModal('modal-change-site');
+  initApp();
+  toast('Site changé : ' + currentSite.name);
+}
+
+function switchPage(tab) {
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  tab.classList.add('active');
+  document.getElementById(tab.dataset.page).classList.add('active');
+  if (tab.dataset.page === 'page-qrcode') renderQRCodes();
+  if (tab.dataset.page === 'page-recap') renderRecap();
+}
+
+// ══════════════════════════════════════════════
+//  SESSIONS
+// ══════════════════════════════════════════════
+function createSession() {
+  const now = Date.now();
+  const name = `Inventaire ${formatDate(now)}`;
+  const session = { id: uid(), name, ts: now, siteId: currentSite.id, userId: currentUser.id, closed: false };
+  DB.sessions.push(session);
+  saveDB(DB);
+  openSession(session);
+  populateSelects();
+}
+
+function openSession(session) {
+  activeSession = session;
+  document.getElementById('inv-no-session').style.display = 'none';
+  document.getElementById('inv-active-session').style.display = 'block';
+  document.getElementById('inv-session-title').textContent = session.name;
+  document.getElementById('inv-session-date').textContent = formatDate(session.ts) + ' — ' + (getSite(session.siteId)?.name || '');
+  document.getElementById('inv-saisie-form').style.display = 'block';
+  document.getElementById('btn-cloture-session').style.display = session.closed ? 'none' : 'inline-flex';
+  renderInvLocations();
+  renderInvEntries();
+}
+
+function closeSession() {
+  activeSession = null;
+  document.getElementById('inv-no-session').style.display = 'block';
+  document.getElementById('inv-active-session').style.display = 'none';
+  document.getElementById('inv-scan-mode').style.display = 'none';
+  renderSessions();
+  populateSelects();
+}
+
+function renderSessions() {
+  const el = document.getElementById('sessions-list');
+  if (!DB.sessions.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📋</div>Aucune session. Créez votre première session.</div>';
+    return;
+  }
+  el.innerHTML = [...DB.sessions].reverse().map(s => {
+    const site = getSite(s.siteId);
+    const count = DB.entries.filter(e => e.sessionId === s.id).length;
+    const closed = s.closed;
+    return `<div class="session-card">
+      <div>
+        <div style="font-weight:600;font-size:.9rem;">${s.name} ${closed ? '<span class="badge badge-gray">🔒 Clôturé</span>' : ''}</div>
+        <div style="display:flex;gap:6px;margin-top:4px;align-items:center;">
+          ${site ? `<span class="badge" style="background:${site.color};color:white;">${site.name}</span>` : ''}
+          <span class="text-muted" style="font-size:.78rem;">${count} saisie(s)</span>
+        </div>
+      </div>
+      ${closed
+        ? `<button class="btn btn-outline btn-sm" onclick="openSessionReadOnly(DB.sessions.find(s=>s.id==='${s.id}'))">👁 Consulter</button>`
+        : `<button class="btn btn-primary btn-sm" onclick="openSession(DB.sessions.find(s=>s.id==='${s.id}'))">Ouvrir</button>`
+      }
+    </div>`;
+  }).join('');
+}
+
+function openSessionReadOnly(session) {
+  activeSession = session;
+  document.getElementById('inv-no-session').style.display = 'none';
+  document.getElementById('inv-active-session').style.display = 'block';
+  document.getElementById('inv-session-title').textContent = session.name + ' 🔒';
+  document.getElementById('inv-session-date').textContent = formatDate(session.ts) + ' — ' + (getSite(session.siteId)?.name || '') + ' — Clôturé';
+  // Hide saisie form, show entries only
+  document.getElementById('inv-saisie-form').style.display = 'none';
+  document.getElementById('btn-cloture-session').style.display = 'none';
+  renderInvEntries();
+}
+
+function cloturerSessionActive() {
+  if (!activeSession) return;
+  if (activeSession.closed) { toast('Session déjà clôturée'); return; }
+  if (!confirm(`Clôturer la session "${activeSession.name}" ?
+
+Aucune modification ne sera plus possible.`)) return;
+  const idx = DB.sessions.findIndex(s => s.id === activeSession.id);
+  if (idx !== -1) DB.sessions[idx].closed = true;
+  activeSession = DB.sessions[idx];
+  saveDB(DB);
+  toast('✅ Session clôturée');
+  closeSession();
+}
+
+function cloturerSession() {
+  // Called from recap page
+  const sessionId = document.getElementById('recap-session-select').value;
+  if (!sessionId) { toast('Sélectionnez une session spécifique'); return; }
+  const session = DB.sessions.find(s => s.id === sessionId);
+  if (!session) return;
+  if (session.closed) { toast('Session déjà clôturée'); return; }
+  if (!confirm(`Clôturer la session "${session.name}" ?
+
+Aucune modification ne sera plus possible.`)) return;
+  const idx = DB.sessions.findIndex(s => s.id === sessionId);
+  DB.sessions[idx].closed = true;
+  saveDB(DB);
+  populateSelects();
+  renderRecap();
+  toast('✅ Session clôturée');
+}
+
+// ══════════════════════════════════════════════
+//  INVENTORY SAISIE — Formulaire par listes déroulantes
+// ══════════════════════════════════════════════
+function renderInvLocations() {
+  // Populate saisie site select with current session site pre-selected
+  const siteSel = document.getElementById('saisie-site-select');
+  siteSel.innerHTML = '<option value="">— Choisir un site —</option>' +
+    DB.sites.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+  // Pre-select session site
+  const siteId = activeSession ? activeSession.siteId : (currentSite ? currentSite.id : '');
+  if (siteId) siteSel.value = siteId;
+  onSaisiesSiteChanged();
+}
+
+function onSaisiesSiteChanged() {
+  const siteId = document.getElementById('saisie-site-select').value;
+  const locSel = document.getElementById('saisie-location-select');
+  const locs = siteId ? DB.locations.filter(l => l.siteId === siteId) : DB.locations;
+  locSel.innerHTML = '<option value="">— Choisir un emplacement —</option>' +
+    locs.map(l => `<option value="${l.id}">${l.name} (${l.type})</option>`).join('');
+  // Populate articles filtered by selected site
+  populateSaisieArticles(siteId);
+  resetSaisieQty();
+}
+
+function onSaisieLocationChanged() {
+  const artId = document.getElementById('saisie-article-select').value;
+  const locId = document.getElementById('saisie-location-select').value;
+  if (artId) {
+    onSaisieArticleChanged();
+  } else {
+    resetSaisieQty();
+    updateHistorique(artId, locId);
+  }
+  // Toujours afficher l'historique du chevalet si un emplacement est choisi
+  updateHistoriqueChevalet(locId);
+}
+
+function populateSaisieArticles(siteId) {
+  const artSel = document.getElementById('saisie-article-select');
+  const filterType = document.getElementById('saisie-filter-type')?.value || '';
+  const filterPlateau = document.getElementById('saisie-filter-plateau')?.value || '';
+  let arts = siteId
+    ? DB.articles.filter(a => !a.siteId || a.siteId === siteId)
+    : DB.articles;
+  if (filterType) arts = arts.filter(a => (a.type||'') === filterType);
+  if (filterPlateau) arts = arts.filter(a => (a.plateau||'Grands plateaux') === filterPlateau);
+  artSel.innerHTML = '<option value="">— Choisir un article —</option>' +
+    arts.map(a => {
+      const dims = (a.h && a.w) ? ` — ${a.h}×${a.w}mm` : '';
+      const code = a.code ? `[${a.code}] ` : '';
+      const platLabel = a.plateau === 'Petits plateaux' ? ' 🔹' : '';
+      return `<option value="${a.id}">${code}${a.name}${dims}${platLabel}</option>`;
+    }).join('');
+  document.getElementById('saisie-article-info').style.display = 'none';
+}
+
+function onSaisieArticleChanged() {
+  const artId = document.getElementById('saisie-article-select').value;
+  const locId = document.getElementById('saisie-location-select').value;
+  const infoEl = document.getElementById('saisie-article-info');
+  const dimsEl = document.getElementById('saisie-article-dims');
+
+  if (!artId) { infoEl.style.display = 'none'; return; }
+
+  const art = getArticle(artId);
+  if (!art) { infoEl.style.display = 'none'; return; }
+
+  infoEl.style.display = 'block';
+  const codeInfo = art.code ? `<span style="font-family:'DM Mono',monospace;background:#eee;padding:1px 6px;border-radius:4px;margin-right:6px;">${art.code}</span>` : '';
+  dimsEl.innerHTML = codeInfo + ((art.h && art.w) ? `${art.h} × ${art.w} mm` : (art.type || ''));
+
+  // Show history from previous session
+  updateHistorique(artId, locId);
+
+  // Pre-fill existing count for this session
+  if (locId) {
+    const existing = DB.entries.find(e =>
+      e.sessionId === activeSession.id && e.locationId === locId && e.articleId === artId
+    );
+    scanQty = existing ? existing.qty : 0;
+  } else {
+    scanQty = 0;
+  }
+
+  document.getElementById('scan-qty').textContent = scanQty;
+  document.getElementById('scan-qty-input').value = scanQty || '';
+}
+
+function updateHistorique(artId, locId) {
+  const histEl = document.getElementById('saisie-historique');
+  if (!artId) { histEl.style.display = 'none'; return; }
+
+  // Find the most recent previous session (different from active)
+  const prevSessions = DB.sessions
+    .filter(s => s.id !== activeSession.id)
+    .sort((a, b) => b.ts - a.ts);
+
+  if (!prevSessions.length) { histEl.style.display = 'none'; return; }
+
+  const prevSession = prevSessions[0];
+  const prevEntries = DB.entries.filter(e => e.sessionId === prevSession.id && e.articleId === artId);
+  
+  if (!prevEntries.length) { histEl.style.display = 'none'; return; }
+
+  histEl.style.display = 'block';
+
+  // Total across all locations in that session
+  const totalPrev = prevEntries.reduce((s, e) => s + e.qty, 0);
+  document.getElementById('hist-total').textContent = totalPrev;
+
+  // On the selected location
+  const histLocBox = document.getElementById('hist-loc-box');
+  if (locId) {
+    const locEntry = prevEntries.find(e => e.locationId === locId);
+    document.getElementById('hist-loc').textContent = locEntry ? locEntry.qty : '0';
+    histLocBox.style.display = 'block';
+  } else {
+    histLocBox.style.display = 'none';
+  }
+
+  document.getElementById('hist-session-label').textContent = `Session : ${prevSession.name} — ${formatDate(prevSession.ts)}`;
+}
+
+function updateHistoriqueChevalet(locId) {
+  const el = document.getElementById('saisie-hist-chevalet');
+  const content = document.getElementById('saisie-hist-chevalet-content');
+  const label = document.getElementById('saisie-hist-chevalet-label');
+
+  if (!locId || !activeSession) { el.style.display = 'none'; return; }
+
+  // Chercher la session précédente la plus récente
+  const prevSessions = DB.sessions
+    .filter(s => s.id !== activeSession.id)
+    .sort((a, b) => b.ts - a.ts);
+
+  if (!prevSessions.length) { el.style.display = 'none'; return; }
+
+  const prevSession = prevSessions[0];
+  const prevEntries = DB.entries.filter(e => e.sessionId === prevSession.id && e.locationId === locId);
+
+  if (!prevEntries.length) {
+    el.style.display = 'block';
+    content.innerHTML = '<div style="color:#aaa;font-style:italic;">Aucun article enregistré sur ce chevalet lors du précédent inventaire.</div>';
+    label.textContent = `Session : ${prevSession.name} — ${formatDate(prevSession.ts)}`;
+    return;
+  }
+
+  el.style.display = 'block';
+  content.innerHTML = prevEntries.map(e => {
+    const art = getArticle(e.articleId);
+    return `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid #f0e0d0;">
+      <span>${art ? `<span style="font-family:'DM Mono',monospace;font-size:.75rem;color:#aaa;margin-right:6px;">${art.code||''}</span>${art.name}` : e.articleId}</span>
+      <span style="font-family:'DM Mono',monospace;font-weight:600;color:var(--accent);margin-left:10px;">${e.qty}</span>
+    </div>`;
+  }).join('');
+  label.textContent = `Session : ${prevSession.name} — ${formatDate(prevSession.ts)}`;
+}
+
+function resetSaisieQty() {
+  scanQty = 0;
+  document.getElementById('scan-qty').textContent = 0;
+  document.getElementById('scan-qty-input').value = '';
+}
+
+function getPrevEntry(locationId, articleId) {
+  // Find entry from a DIFFERENT session (most recent)
+  const entries = DB.entries.filter(e =>
+    e.locationId === locationId && e.articleId === articleId &&
+    e.sessionId !== activeSession.id
+  );
+  if (!entries.length) return null;
+  entries.sort((a,b) => b.ts - a.ts);
+  return entries[0];
+}
+
+function adjustQty(delta) {
+  scanQty = Math.max(0, scanQty + delta);
+  // Update whichever qty display is visible
+  const qrMode = document.getElementById('inv-scan-mode').style.display !== 'none';
+  document.getElementById(qrMode ? 'scan-qty-qr' : 'scan-qty').textContent = scanQty;
+  document.getElementById(qrMode ? 'scan-qty-input-qr' : 'scan-qty-input').value = scanQty;
+}
+
+function setQtyDirect(val) {
+  scanQty = Math.max(0, parseInt(val) || 0);
+  const qrMode = document.getElementById('inv-scan-mode').style.display !== 'none';
+  document.getElementById(qrMode ? 'scan-qty-qr' : 'scan-qty').textContent = scanQty;
+}
+
+function validateSaisieForm() {
+  if (activeSession?.closed) { toast('🔒 Session clôturée — saisie impossible'); return; }
+  const locId = document.getElementById('saisie-location-select').value;
+  const artId = document.getElementById('saisie-article-select').value;
+
+  if (!locId) { toast('⚠️ Choisissez un emplacement'); return; }
+  if (!artId) { toast('⚠️ Choisissez un article'); return; }
+
+  const art = getArticle(artId);
+
+  // Remove existing entry for this session/location/article
+  DB.entries = DB.entries.filter(e =>
+    !(e.sessionId === activeSession.id && e.locationId === locId && e.articleId === artId)
+  );
+
+  if (scanQty > 0) {
+    DB.entries.push({
+      id: uid(), sessionId: activeSession.id, locationId: locId,
+      articleId: artId, qty: scanQty, userId: currentUser.id, ts: Date.now()
+    });
+  }
+  saveDB(DB);
+  toast(`✓ ${art ? art.name : artId} : ${scanQty}`);
+
+  // Toujours garder l'emplacement — réinitialiser seulement article et quantité
+  document.getElementById('saisie-article-select').value = '';
+  document.getElementById('saisie-article-info').style.display = 'none';
+  resetSaisieQty();
+  renderInvEntries();
+  // Refocus sur article pour enchaîner rapidement
+  setTimeout(() => document.getElementById('saisie-article-select').focus(), 100);
+}
+
+// Legacy validateEntry for QR mode
+function validateEntry() {
+  const article = scanArticleQueue[scanArticleIdx];
+  if (!article) return;
+  DB.entries = DB.entries.filter(e =>
+    !(e.sessionId === activeSession.id && e.locationId === scanLocationId && e.articleId === article.id)
+  );
+  if (scanQty > 0) {
+    DB.entries.push({
+      id: uid(), sessionId: activeSession.id, locationId: scanLocationId,
+      articleId: article.id, qty: scanQty, userId: currentUser.id, ts: Date.now()
+    });
+  }
+  saveDB(DB);
+  toast(`✓ ${article.name} : ${scanQty}`);
+  exitScanMode();
+}
+
+function exitScanMode() {
+  document.getElementById('inv-scan-mode').style.display = 'none';
+  renderInvEntries();
+}
+
+function startSaisie(locationId) {
+  // Used by QR scanner: pre-fill location and open QR mode for a single article
+  scanLocationId = locationId;
+  const loc = getLocation(locationId);
+  if (!loc) return;
+  scanArticleQueue = DB.articles.filter(a => !a.siteId || a.siteId === activeSession.siteId);
+  scanArticleIdx = 0;
+  scanQty = 0;
+  document.getElementById('scan-location-name').textContent = loc.name;
+  document.getElementById('scan-qty-qr').textContent = 0;
+  document.getElementById('scan-qty-input-qr').value = '';
+  document.getElementById('inv-scan-mode').style.display = 'block';
+}
+
+function renderInvEntries() {
+  const el = document.getElementById('inv-entries-list');
+  if (!activeSession) { el.innerHTML = ''; return; }
+  const sessionEntries = DB.entries.filter(e => e.sessionId === activeSession.id);
+  if (!sessionEntries.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📝</div>Aucune saisie pour cette session.</div>';
+    return;
+  }
+  // Group by location
+  const byLoc = {};
+  sessionEntries.forEach(e => { (byLoc[e.locationId] = byLoc[e.locationId] || []).push(e); });
+  el.innerHTML = Object.entries(byLoc).map(([locId, entries]) => {
+    const loc = getLocation(locId);
+    return `<div class="card">
+      <div class="card-title" style="font-size:.95rem;">📍 ${loc ? loc.name : locId}</div>
+      ${entries.map(e => {
+        const art = getArticle(e.articleId);
+        return `<div class="flex-between" style="padding:4px 0;border-bottom:1px solid var(--cream);font-size:.88rem;">
+          <span>${art ? art.name : e.articleId}</span>
+          <span class="text-mono" style="font-weight:600;">${e.qty}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+// QR Scanner (Bluetooth / USB scanner sends chars rapidly then Enter)
+let qrLocationLocked = false; // true quand emplacement verrouillé par QR
+
+function startQrScan() {
+  document.getElementById('qr-scanner-input').focus();
+  toast('📷 Prêt — scannez le QR code de l\'emplacement...');
+}
+
+function unlockQrLocation() {
+  qrLocationLocked = false;
+  document.getElementById('saisie-location-qr-locked').style.display = 'none';
+  document.getElementById('saisie-location-manual').style.display = 'flex';
+  document.getElementById('saisie-location-select').value = '';
+  onSaisieLocationChanged();
+  toast('🔓 Emplacement déverrouillé');
+}
+
+function handleQrInput(e) {
+  if (e.key === 'Enter') {
+    const code = qrBuffer.trim();
+    qrBuffer = '';
+    processQrCode(code);
+  } else {
+    qrBuffer += e.key;
+    clearTimeout(qrTimeout);
+    qrTimeout = setTimeout(() => { qrBuffer = ''; }, 500);
+  }
+}
+
+function processQrCode(code) {
+  // QR code format: "vs_loc_{locationId}"
+  if (code.startsWith('vs_loc_')) {
+    const locId = code.replace('vs_loc_', '');
+    const loc = getLocation(locId);
+    if (loc) {
+      // Verrouiller l'emplacement dans le formulaire principal
+      qrLocationLocked = true;
+      document.getElementById('saisie-location-qr-locked').style.display = 'flex';
+      document.getElementById('saisie-location-manual').style.display = 'none';
+      document.getElementById('saisie-location-qr-name').textContent = loc.name;
+      // Synchroniser avec le select caché
+      document.getElementById('saisie-location-select').value = locId;
+      onSaisieLocationChanged();
+      updateHistoriqueChevalet(locId);
+      // Focus sur la sélection article pour saisie rapide
+      setTimeout(() => document.getElementById('saisie-article-select').focus(), 100);
+      toast('📍 ' + loc.name + ' — sélectionnez un article');
+    } else {
+      toast('❌ Emplacement inconnu');
+    }
+  }
+}
+
+function showRecapSession() {
+  if (!activeSession) return;
+  const entries = DB.entries.filter(e => e.sessionId === activeSession.id);
+  const byArticle = {};
+  entries.forEach(e => {
+    if (!byArticle[e.articleId]) byArticle[e.articleId] = { total: 0, locs: {} };
+    byArticle[e.articleId].total += e.qty;
+    const loc = getLocation(e.locationId);
+    byArticle[e.articleId].locs[e.locationId] = { name: loc ? loc.name : e.locationId, qty: e.qty };
+  });
+
+  let html = `<div style="font-size:.82rem;color:#888;margin-bottom:12px;">${activeSession.name}</div>`;
+  if (!Object.keys(byArticle).length) { html += '<div class="empty-state">Aucune saisie.</div>'; }
+  else {
+    html += Object.entries(byArticle).map(([artId, data]) => {
+      const art = getArticle(artId);
+      return `<div class="recap-article">
+        <div class="recap-article-header">
+          <span class="recap-article-name">${art ? art.name : artId}</span>
+          <span class="recap-article-total">${data.total}</span>
+        </div>
+        <div style="padding:0 14px 8px;">
+          ${Object.values(data.locs).map(l => `<div class="recap-detail-row"><span>${l.name}</span><span>${l.qty}</span></div>`).join('')}
+        </div>
+      </div>`;
+    }).join('');
+  }
+  document.getElementById('modal-recap-content').innerHTML = html;
+  showModal('modal-recap-session');
+}
+
+// ══════════════════════════════════════════════
+//  ARTICLES
+// ══════════════════════════════════════════════
+function renderArticles() {
+  const search = (document.getElementById('article-search')?.value || '').toLowerCase();
+  const el = document.getElementById('articles-list');
+  let articles = DB.articles;
+  if (search) articles = articles.filter(a =>
+    (a.name||'').toLowerCase().includes(search) ||
+    (a.code||'').toLowerCase().includes(search) ||
+    (a.type||'').toLowerCase().includes(search)
+  );
+  if (!articles.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">🔲</div>Aucun article.</div>';
+    return;
+  }
+
+  // Résumé compteur
+  const summary = `<div style="font-size:.8rem;color:#888;margin-bottom:8px;">${articles.length} article(s) affiché(s) sur ${DB.articles.length}</div>`;
+
+  el.innerHTML = summary + '<div class="table-wrap"><table><thead><tr>' +
+    '<th>Code</th><th>Désignation</th><th>Type</th><th>Plateau</th><th>H × L (mm)</th><th>Notes</th><th></th>' +
+    '</tr></thead><tbody>' +
+    articles.map(a => {
+      const typeColors = {Float:'badge-blue', Feuilleté:'badge-green', Miroir:'badge-orange', Armé:'badge-gray', Autre:'badge-gray', Trempé:'badge-gray'};
+      const platBadge = a.plateau === 'Petits plateaux'
+        ? '<span class="badge badge-orange" style="font-size:.68rem;">Petits</span>'
+        : '<span class="badge badge-gray" style="font-size:.68rem;">Grands</span>';
+      return `<tr>
+        <td class="text-mono" style="font-size:.8rem;color:#888;white-space:nowrap;">${a.code||'—'}</td>
+        <td style="font-weight:500;min-width:160px;">${a.name}</td>
+        <td><span class="badge ${typeColors[a.type]||'badge-gray'}" style="font-size:.72rem;white-space:nowrap;">${a.type||'—'}</span></td>
+        <td>${platBadge}</td>
+        <td class="text-mono" style="font-size:.82rem;white-space:nowrap;">${a.h||'?'} × ${a.w||'?'}</td>
+        <td style="font-size:.78rem;color:#888;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${a.notes||''}">${a.notes||'—'}</td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick="editArticle('${a.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteArticle('${a.id}')">🗑</button>
+        </td>
+      </tr>`;
+    }).join('') + '</tbody></table></div>';
+}
+
+function showModal_article_new() {
+  document.getElementById('article-edit-id').value = '';
+  document.getElementById('article-code').value = '';
+  document.getElementById('article-name').value = '';
+  document.getElementById('article-h').value = '';
+  document.getElementById('article-w').value = '';
+  document.getElementById('article-type').value = 'Feuilleté';
+  document.getElementById('article-plateau').value = 'Grands plateaux';
+  document.getElementById('article-notes').value = '';
+  document.getElementById('modal-article-title').textContent = 'Nouvel article';
+  showModal('modal-article');
+}
+
+function editArticle(id) {
+  const a = getArticle(id);
+  if (!a) return;
+  document.getElementById('article-edit-id').value = a.id;
+  document.getElementById('article-code').value = a.code || '';
+  document.getElementById('article-name').value = a.name;
+  document.getElementById('article-h').value = a.h || '';
+  document.getElementById('article-w').value = a.w || '';
+  document.getElementById('article-type').value = a.type || 'Feuilleté';
+  document.getElementById('article-plateau').value = a.plateau || 'Grands plateaux';
+  document.getElementById('article-notes').value = a.notes || '';
+  document.getElementById('article-site').value = a.siteId || '';
+  document.getElementById('modal-article-title').textContent = 'Modifier article';
+  showModal('modal-article');
+}
+
+// Override the + button to reset form
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('[onclick="showModal(\'modal-article\')"]')?.addEventListener('click', showModal_article_new);
+});
+
+function saveArticle() {
+  const name = document.getElementById('article-name').value.trim();
+  if (!name) { alert('Le nom est obligatoire.'); return; }
+  const editId = document.getElementById('article-edit-id').value;
+  const article = {
+    id: editId || uid(),
+    code: document.getElementById('article-code').value.trim(),
+    name,
+    h: parseInt(document.getElementById('article-h').value) || null,
+    w: parseInt(document.getElementById('article-w').value) || null,
+    type: document.getElementById('article-type').value || 'Feuilleté',
+    plateau: document.getElementById('article-plateau').value || 'Grands plateaux',
+    siteId: document.getElementById('article-site').value || null,
+    notes: document.getElementById('article-notes').value.trim()
+  };
+  if (editId) {
+    const idx = DB.articles.findIndex(a => a.id === editId);
+    if (idx !== -1) DB.articles[idx] = article;
+  } else {
+    DB.articles.push(article);
+  }
+  saveDB(DB);
+  closeModal('modal-article');
+  renderArticles();
+  toast('Article enregistré ✓');
+}
+
+function deleteArticle(id) {
+  if (!confirm('Supprimer cet article ?')) return;
+  DB.articles = DB.articles.filter(a => a.id !== id);
+  saveDB(DB);
+  renderArticles();
+  toast('Article supprimé');
+}
+
+// ══════════════════════════════════════════════
+//  LOCATIONS
+// ══════════════════════════════════════════════
+function renderLocations() {
+  const el = document.getElementById('locations-list');
+  if (!DB.locations.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📍</div>Aucun emplacement. Créez des chevalets ou racks.</div>';
+    return;
+  }
+  const grouped = {};
+  DB.locations.forEach(l => { (grouped[l.siteId] = grouped[l.siteId] || []).push(l); });
+
+  el.innerHTML = Object.entries(grouped).map(([siteId, locs]) => {
+    const site = getSite(siteId);
+    return `<div class="card">
+      <div class="card-title" style="font-size:.95rem;">
+        ${site ? `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${site.color};"></span> ${site.name}` : 'Site inconnu'}
+      </div>
+      ${locs.map(l => `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--cream);">
+        <div>
+          <span style="font-weight:500;">${l.name}</span>
+          <span class="badge badge-gray" style="margin-left:6px;">${l.type}</span>
+          ${l.desc ? `<div class="text-muted" style="font-size:.78rem;margin-top:2px;">${l.desc}</div>` : ''}
+        </div>
+        <div class="flex gap-8">
+          <button class="btn btn-outline btn-sm" onclick="editLocation('${l.id}')">✏️</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteLocation('${l.id}')">🗑</button>
+        </div>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+function editLocation(id) {
+  const l = getLocation(id);
+  if (!l) return;
+  document.getElementById('location-edit-id').value = l.id;
+  document.getElementById('location-name').value = l.name;
+  document.getElementById('location-type').value = l.type;
+  document.getElementById('location-site').value = l.siteId;
+  document.getElementById('location-desc').value = l.desc || '';
+  document.getElementById('modal-location-title').textContent = 'Modifier emplacement';
+  showModal('modal-location');
+}
+
+function saveLocation() {
+  const name = document.getElementById('location-name').value.trim();
+  const siteId = document.getElementById('location-site').value;
+  if (!name) { alert('Le nom est obligatoire.'); return; }
+  if (!siteId) { alert('Choisissez un site.'); return; }
+  const editId = document.getElementById('location-edit-id').value;
+  const loc = {
+    id: editId || uid(), name, siteId,
+    type: document.getElementById('location-type').value,
+    desc: document.getElementById('location-desc').value.trim()
+  };
+  if (editId) {
+    const idx = DB.locations.findIndex(l => l.id === editId);
+    if (idx !== -1) DB.locations[idx] = loc;
+  } else {
+    DB.locations.push(loc);
+  }
+  saveDB(DB);
+  closeModal('modal-location');
+  renderLocations();
+  renderQRCodes();
+  renderInvLocations();
+  toast('Emplacement enregistré ✓');
+}
+
+function deleteLocation(id) {
+  if (!confirm('Supprimer cet emplacement ?')) return;
+  DB.locations = DB.locations.filter(l => l.id !== id);
+  saveDB(DB);
+  renderLocations();
+  renderQRCodes();
+  toast('Emplacement supprimé');
+}
+
+// ══════════════════════════════════════════════
+//  QR CODES
+// ══════════════════════════════════════════════
+function renderQRCodes() {
+  const grid = document.getElementById('qr-grid');
+  grid.innerHTML = '';
+  const siteFilter = document.getElementById('qr-site-filter')?.value || '';
+  let locs = DB.locations;
+  if (siteFilter) locs = locs.filter(l => l.siteId === siteFilter);
+
+  if (!locs.length) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><div class="icon">⬛</div>Aucun emplacement. Créez des emplacements d\'abord.</div>';
+    return;
+  }
+
+  locs.forEach(loc => {
+    const site = getSite(loc.siteId);
+    const qrCode = `vs_loc_${loc.id}`;
+    const card = document.createElement('div');
+    card.className = 'qr-card';
+    card.dataset.locId = loc.id;
+
+    const qrDiv = document.createElement('div');
+    card.appendChild(qrDiv);
+
+    const label = document.createElement('div');
+    label.className = 'qr-label';
+    label.textContent = loc.name;
+    const sub = document.createElement('div');
+    sub.className = 'qr-sublabel';
+    sub.textContent = (site ? site.name : '') + ' · ' + loc.type;
+
+    const printBtn = document.createElement('button');
+    printBtn.className = 'qr-print-btn';
+    printBtn.innerHTML = '🖨️ Imprimer';
+    printBtn.onclick = () => printSingleQR(loc.id);
+
+    card.appendChild(label);
+    card.appendChild(sub);
+    card.appendChild(printBtn);
+    grid.appendChild(card);
+
+    try {
+      new QRCode(qrDiv, {
+        text: qrCode,
+        width: 140, height: 140,
+        colorDark: '#1a1612',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+    } catch(e) {
+      qrDiv.innerHTML = `<div style="width:140px;height:140px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:.7rem;color:#999;border-radius:4px;">QR</div>`;
+    }
+  });
+}
+
+function getQRImgSrc(locId) {
+  const cards = document.querySelectorAll('.qr-card');
+  let src = null;
+  cards.forEach(c => {
+    if (c.dataset.locId === locId) {
+      const canvas = c.querySelector('canvas');
+      if (canvas) { src = canvas.toDataURL('image/png'); return; }
+      const img = c.querySelector('img');
+      if (img) { src = img.src; return; }
+    }
+  });
+  return src;
+}
+
+function printSingleQR(locId) {
+  const loc = getLocation(locId);
+  if (!loc) return;
+  const site = getSite(loc.siteId);
+  setTimeout(() => {
+    const imgSrc = getQRImgSrc(locId);
+    const siteColor = site ? site.color : '#888';
+    const siteName = site ? site.name : '—';
+    const win = window.open('', '_blank', 'width=420,height=540');
+    win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>QR ' + loc.name + '</title>'
+      + '<style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:Arial,sans-serif;background:white;display:flex;align-items:center;justify-content:center;min-height:100vh;}'
+      + '.card{width:230px;border:2px solid #1a1612;border-radius:10px;padding:16px;text-align:center;}'
+      + '.site{display:inline-block;background:' + siteColor + ';color:white;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;padding:2px 10px;border-radius:20px;margin-bottom:10px;}'
+      + '.name{font-size:15px;font-weight:700;margin-bottom:3px;word-break:break-word;}'
+      + '.type{font-size:10px;color:#888;text-transform:uppercase;letter-spacing:.05em;}'
+      + '.code{font-family:monospace;font-size:8px;color:#ccc;margin-top:8px;}'
+      + 'img{width:170px;height:170px;display:block;margin:0 auto 10px;}'
+      + '@media print{body{min-height:unset;}}'
+      + '</style></head><body>'
+      + '<div class="card">'
+      + '<div class="site">' + siteName + '</div>'
+      + (imgSrc ? '<img src="' + imgSrc + '" alt="QR">' : '<div style="width:170px;height:170px;background:#eee;margin:0 auto 10px;"></div>')
+      + '<div class="name">' + loc.name + '</div>'
+      + '<div class="type">' + loc.type + '</div>'
+      + '<div class="code">vs_loc_' + loc.id + '</div>'
+      + '</div>'
+      + '<script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};};<\/script>'
+      + '</body></html>');
+    win.document.close();
+  }, 120);
+}
+
+function printAllQR() {
+  const siteFilter = document.getElementById('qr-site-filter')?.value || '';
+  let locs = DB.locations;
+  if (siteFilter) locs = locs.filter(l => l.siteId === siteFilter);
+  if (!locs.length) { toast('Aucun emplacement à imprimer'); return; }
+
+  setTimeout(() => {
+    const cardsHtml = locs.map(loc => {
+      const site = getSite(loc.siteId);
+      const imgSrc = getQRImgSrc(loc.id);
+      return '<div class="card">'
+        + '<div class="site" style="background:' + (site ? site.color : '#888') + '">' + (site ? site.name : '—') + '</div>'
+        + (imgSrc ? '<img src="' + imgSrc + '" alt="QR">' : '<div class="qr-placeholder"></div>')
+        + '<div class="name">' + loc.name + '</div>'
+        + '<div class="type">' + loc.type + '</div>'
+        + '</div>';
+    }).join('');
+
+    const win = window.open('', '_blank', 'width=900,height=900');
+    win.document.write('<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>QR Codes VerreStock</title>'
+      + '<style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:Arial,sans-serif;background:white;padding:12px;}'
+      + 'h1{font-size:14px;margin-bottom:12px;color:#1a1612;}'
+      + '.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}'
+      + '.card{border:1.5px solid #1a1612;border-radius:8px;padding:10px;text-align:center;break-inside:avoid;}'
+      + '.site{display:inline-block;color:white;font-size:8px;font-weight:700;text-transform:uppercase;padding:1px 7px;border-radius:20px;margin-bottom:6px;}'
+      + 'img,.qr-placeholder{width:100px;height:100px;display:block;margin:0 auto 6px;}'
+      + '.qr-placeholder{background:#eee;border-radius:4px;}'
+      + '.name{font-size:10px;font-weight:700;word-break:break-word;}'
+      + '.type{font-size:8px;color:#888;text-transform:uppercase;}'
+      + '</style></head><body>'
+      + '<h1>QR Codes — VerreStock</h1>'
+      + '<div class="grid">' + cardsHtml + '</div>'
+      + '<script>window.onload=function(){setTimeout(function(){window.print();window.onafterprint=function(){window.close();};},300);};<\/script>'
+      + '</body></html>');
+    win.document.close();
+  }, 150);
+}
+
+// ══════════════════════════════════════════════
+//  EXPORT CSV / EXCEL
+// ══════════════════════════════════════════════
+function getRecapData() {
+  const sessionId = document.getElementById('recap-session-select')?.value || '';
+  const siteFilter = document.getElementById('recap-site-filter')?.value || '';
+  let entries = DB.entries;
+  if (sessionId) entries = entries.filter(e => e.sessionId === sessionId);
+  if (siteFilter) {
+    const locIds = DB.locations.filter(l => l.siteId === siteFilter).map(l => l.id);
+    entries = entries.filter(e => locIds.includes(e.locationId));
+  }
+  return entries.map(e => {
+    const art = getArticle(e.articleId);
+    const loc = getLocation(e.locationId);
+    const sess = getSession(e.sessionId);
+    const site = loc ? getSite(loc.siteId) : null;
+    return {
+      session: sess ? sess.name : e.sessionId,
+      date: formatDate(e.ts),
+      site: site ? site.name : '',
+      emplacement: loc ? loc.name : e.locationId,
+      code_article: art ? (art.code || '') : '',
+      designation: art ? art.name : e.articleId,
+      dimensions: art ? `${art.h||''}x${art.w||''}mm` : '',
+      quantite: e.qty
+    };
+  });
+}
+
+function exportRecapCSV() {
+  const rows = getRecapData();
+  if (!rows.length) { toast('Aucune donnée à exporter'); return; }
+  const headers = ['Session','Date','Site','Emplacement','Code article','Désignation','Dimensions','Quantité'];
+  const csv = [headers.join(';')]
+    .concat(rows.map(r => [
+      `"${r.session}"`, `"${r.date}"`, `"${r.site}"`, `"${r.emplacement}"`,
+      `"${r.code_article}"`, `"${r.designation}"`, `"${r.dimensions}"`, r.quantite
+    ].join(';')))
+    .join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `verrestock_inventaire_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  toast('Export CSV téléchargé ✓');
+}
+
+function exportRecapExcel() {
+  const rows = getRecapData();
+  if (!rows.length) { toast('Aucune donnée à exporter'); return; }
+  // Build XLSX using SheetJS (loaded via CDN)
+  if (typeof XLSX === 'undefined') {
+    // Load SheetJS dynamically
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    script.onload = () => doExportExcel(rows);
+    document.head.appendChild(script);
+  } else {
+    doExportExcel(rows);
+  }
+}
+
+function doExportExcel(rows) {
+  const wsData = [
+    ['Session','Date','Site','Emplacement','Code article','Désignation','Dimensions','Quantité'],
+    ...rows.map(r => [r.session, r.date, r.site, r.emplacement, r.code_article, r.designation, r.dimensions, r.quantite])
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  // Column widths
+  ws['!cols'] = [
+    {wch:28},{wch:18},{wch:18},{wch:18},{wch:14},{wch:40},{wch:14},{wch:10}
+  ];
+  // Style header row bold
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  for (let c = range.s.c; c <= range.e.c; c++) {
+    const cell = ws[XLSX.utils.encode_cell({r:0,c})];
+    if (cell) cell.s = { font: { bold: true }, fill: { fgColor: { rgb: 'C8E6FA' } } };
+  }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Inventaire');
+  // Summary sheet by article
+  const byArt = {};
+  rows.forEach(r => {
+    const key = r.code_article + '|' + r.designation;
+    if (!byArt[key]) byArt[key] = { code: r.code_article, name: r.designation, dims: r.dimensions, total: 0 };
+    byArt[key].total += r.quantite;
+  });
+  const sumData = [
+    ['Code article','Désignation','Dimensions','Total'],
+    ...Object.values(byArt).sort((a,b)=>b.total-a.total).map(r=>[r.code,r.name,r.dims,r.total])
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(sumData);
+  ws2['!cols'] = [{wch:14},{wch:40},{wch:14},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Résumé par article');
+  XLSX.writeFile(wb, `verrestock_inventaire_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('Export Excel téléchargé ✓');
+}
+
+// ══════════════════════════════════════════════
+//  RECAP
+// ══════════════════════════════════════════════
+function renderRecap() {
+  const el = document.getElementById('recap-content');
+  const sessionId = document.getElementById('recap-session-select')?.value || '';
+  const siteFilter = document.getElementById('recap-site-filter')?.value || '';
+  // Show/hide clôture button
+  const btnCloture = document.getElementById('btn-cloture');
+  const statusEl = document.getElementById('recap-session-status');
+  if (sessionId && btnCloture) {
+    const sess = DB.sessions.find(s => s.id === sessionId);
+    if (sess && sess.closed) {
+      btnCloture.style.display = 'none';
+      statusEl.innerHTML = '<span class="badge badge-gray">🔒 Session clôturée</span>';
+    } else if (sess) {
+      btnCloture.style.display = 'inline-flex';
+      statusEl.innerHTML = '';
+    } else {
+      btnCloture.style.display = 'none';
+      statusEl.innerHTML = '';
+    }
+  } else if (btnCloture) {
+    btnCloture.style.display = 'none';
+    statusEl.innerHTML = '';
+  }
+
+  let entries = DB.entries;
+  if (sessionId) entries = entries.filter(e => e.sessionId === sessionId);
+  if (siteFilter) {
+    const locIds = DB.locations.filter(l => l.siteId === siteFilter).map(l => l.id);
+    entries = entries.filter(e => locIds.includes(e.locationId));
+  }
+
+  if (!entries.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">📊</div>Aucune donnée pour cette sélection.</div>';
+    return;
+  }
+
+  const byArticle = {};
+  entries.forEach(e => {
+    if (!byArticle[e.articleId]) byArticle[e.articleId] = { total: 0, locs: {} };
+    byArticle[e.articleId].total += e.qty;
+    if (!byArticle[e.articleId].locs[e.locationId]) byArticle[e.articleId].locs[e.locationId] = 0;
+    byArticle[e.articleId].locs[e.locationId] += e.qty;
+  });
+
+  const grandTotal = Object.values(byArticle).reduce((s, d) => s + d.total, 0);
+  el.innerHTML = `<div class="card" style="background:var(--glass-dark);color:white;text-align:center;">
+    <div style="font-size:.82rem;opacity:.8;">Total toutes références</div>
+    <div style="font-family:'DM Mono',monospace;font-size:2rem;font-weight:500;">${grandTotal}</div>
+    <div style="font-size:.78rem;opacity:.7;">${Object.keys(byArticle).length} référence(s) · ${entries.length} saisie(s)</div>
+  </div>` +
+    Object.entries(byArticle)
+      .sort((a, b) => b[1].total - a[1].total)
+      .map(([artId, data]) => {
+        const art = getArticle(artId);
+        const detailId = 'detail-' + artId;
+        return `<div class="recap-article">
+          <div class="recap-article-header" onclick="toggleDetail('${detailId}')">
+            <div>
+              <div class="recap-article-name">${art ? art.name : artId}</div>
+              ${art && art.h ? `<div style="font-size:.72rem;color:#888;font-family:'DM Mono',monospace;">${art.h}×${art.w}mm</div>` : ''}
+            </div>
+            <div class="flex" style="align-items:center;gap:8px;">
+              <span class="recap-article-total">${data.total}</span>
+              <span style="color:#999;">▾</span>
+            </div>
+          </div>
+          <div class="recap-article-detail" id="${detailId}">
+            ${Object.entries(data.locs).map(([locId, qty]) => {
+              const loc = getLocation(locId);
+              return `<div class="recap-detail-row">
+                <span>${loc ? loc.name : locId}</span>
+                <span class="text-mono">${qty}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>`;
+      }).join('');
+}
+
+function toggleDetail(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('open');
+}
+
+// ══════════════════════════════════════════════
+//  ADMIN
+// ══════════════════════════════════════════════
+function renderAdminUsers() {
+  document.getElementById('admin-users-list').innerHTML = DB.users.map(u =>
+    `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--cream);">
+      <div>
+        <span style="font-weight:500;">${u.name}</span>
+        <span class="badge badge-blue" style="margin-left:6px;">${u.role}</span>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteUser('${u.id}')">🗑</button>
+    </div>`
+  ).join('');
+}
+
+function renderAdminSites() {
+  document.getElementById('admin-sites-list').innerHTML = DB.sites.map(s =>
+    `<div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--cream);">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${s.color};"></span>
+        <span style="font-weight:500;">${s.name}</span>
+        ${s.address ? `<span class="text-muted" style="font-size:.78rem;">${s.address}</span>` : ''}
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteSite('${s.id}')">🗑</button>
+    </div>`
+  ).join('');
+}
+
+function saveUser() {
+  const name = document.getElementById('user-name').value.trim();
+  if (!name) { alert('Nom obligatoire.'); return; }
+  DB.users.push({ id: uid(), name, role: document.getElementById('user-role').value });
+  saveDB(DB);
+  closeModal('modal-user');
+  renderAdminUsers();
+  populateSelects();
+  toast('Utilisateur créé ✓');
+}
+
+function deleteUser(id) {
+  if (currentUser?.id === id) { alert('Impossible de supprimer l\'utilisateur connecté.'); return; }
+  if (!confirm('Supprimer cet utilisateur ?')) return;
+  DB.users = DB.users.filter(u => u.id !== id);
+  saveDB(DB);
+  renderAdminUsers();
+  toast('Utilisateur supprimé');
+}
+
+function saveSite() {
+  const name = document.getElementById('site-name').value.trim();
+  if (!name) { alert('Nom du site obligatoire.'); return; }
+  DB.sites.push({
+    id: uid(), name,
+    address: document.getElementById('site-address').value.trim(),
+    color: document.getElementById('site-color').value
+  });
+  saveDB(DB);
+  closeModal('modal-site');
+  renderAdminSites();
+  populateSelects();
+  toast('Site créé ✓');
+}
+
+function deleteSite(id) {
+  if (!confirm('Supprimer ce site ? Les emplacements et données liées seront affectés.')) return;
+  DB.sites = DB.sites.filter(s => s.id !== id);
+  saveDB(DB);
+  renderAdminSites();
+  populateSelects();
+  toast('Site supprimé');
+}
+
+// ══════════════════════════════════════════════
+//  CSV IMPORT
+// ══════════════════════════════════════════════
+function importCSV(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const lines = e.target.result.split('\n').filter(l => l.trim());
+    const header = lines[0].toLowerCase().split(/[;,]/);
+    const idxName = header.findIndex(h => h.includes('nom') || h.includes('ref') || h.includes('name') || h.includes('article'));
+    const idxH = header.findIndex(h => h.includes('haut') || h === 'h');
+    const idxW = header.findIndex(h => h.includes('larg') || h === 'w' || h === 'l');
+    const idxSite = header.findIndex(h => h.includes('site'));
+    const idxType = header.findIndex(h => h.includes('type') || h.includes('famille'));
+    let added = 0;
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(/[;,]/);
+      if (!cols[idxName]?.trim()) continue;
+      const siteText = idxSite >= 0 ? cols[idxSite]?.trim() : '';
+      let siteId = null;
+      if (siteText) {
+        const found = DB.sites.find(s => s.name.toLowerCase().includes(siteText.toLowerCase()));
+        siteId = found?.id || null;
+      }
+      DB.articles.push({
+        id: uid(),
+        name: cols[idxName].trim(),
+        h: idxH >= 0 ? (parseInt(cols[idxH]) || null) : null,
+        w: idxW >= 0 ? (parseInt(cols[idxW]) || null) : null,
+        type: idxType >= 0 ? cols[idxType]?.trim() : '',
+        siteId, notes: ''
+      });
+      added++;
+    }
+    saveDB(DB);
+    renderArticles();
+    toast(`${added} article(s) importé(s) ✓`);
+    input.value = '';
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+// ══════════════════════════════════════════════
+//  DATA EXPORT / IMPORT
+// ══════════════════════════════════════════════
+function exportData() {
+  const blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `verrestock_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importData(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (!confirm('Remplacer TOUTES les données par ce fichier ?')) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      DB = JSON.parse(e.target.result);
+      saveDB(DB);
+      initApp();
+      toast('Données importées ✓');
+    } catch { alert('Fichier JSON invalide.'); }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+// Fix article modal button
+document.querySelector('[onclick="showModal(\'modal-article\')"]')?.setAttribute('onclick', 'showModal_article_new()');
+document.querySelector('[onclick="showModal(\'modal-location\')"]')?.setAttribute('onclick', '(function(){document.getElementById("location-edit-id").value="";document.getElementById("location-name").value="";document.getElementById("location-type").value="chevalet";document.getElementById("location-site").value="";document.getElementById("location-desc").value="";document.getElementById("modal-location-title").textContent="Nouvel emplacement";showModal("modal-location");})()');
+
+// ══════════════════════════════════════════════
+//  QUICK CREATE FROM SAISIE
+// ══════════════════════════════════════════════
+function openQuickCreateArticle() {
+  document.getElementById('qa-code').value = '';
+  document.getElementById('qa-name').value = '';
+  document.getElementById('qa-h').value = '';
+  document.getElementById('qa-w').value = '';
+  document.getElementById('qa-type').value = 'Feuilleté';
+  document.getElementById('qa-plateau').value = 'Grands plateaux';
+  showModal('modal-quick-article');
+}
+
+function saveQuickArticle() {
+  const name = document.getElementById('qa-name').value.trim();
+  if (!name) { alert('Le nom est obligatoire.'); return; }
+  const siteId = document.getElementById('saisie-site-select').value || null;
+  const article = {
+    id: uid(),
+    code: document.getElementById('qa-code').value.trim(),
+    name,
+    h: parseInt(document.getElementById('qa-h').value) || null,
+    w: parseInt(document.getElementById('qa-w').value) || null,
+    type: document.getElementById('qa-type').value || 'Feuilleté',
+    plateau: document.getElementById('qa-plateau').value || 'Grands plateaux',
+    siteId, notes: ''
+  };
+  DB.articles.push(article);
+  saveDB(DB);
+  closeModal('modal-quick-article');
+  populateSaisieArticles(siteId);
+  document.getElementById('saisie-article-select').value = article.id;
+  onSaisieArticleChanged();
+  toast('Article créé : ' + article.name);
+}
+
+function openQuickCreateLocation() {
+  document.getElementById('ql-name').value = '';
+  document.getElementById('ql-type').value = 'chevalet';
+  const siteId = document.getElementById('saisie-site-select').value;
+  const opts = DB.sites.map(s => `<option value="${s.id}" ${s.id === siteId ? 'selected' : ''}>${s.name}</option>`).join('');
+  document.getElementById('ql-site').innerHTML = opts;
+  showModal('modal-quick-location');
+}
+
+function saveQuickLocation() {
+  const name = document.getElementById('ql-name').value.trim();
+  const siteId = document.getElementById('ql-site').value;
+  if (!name) { alert('Le nom est obligatoire.'); return; }
+  if (!siteId) { alert('Choisissez un site.'); return; }
+  const loc = { id: uid(), name, siteId, type: document.getElementById('ql-type').value, desc: '' };
+  DB.locations.push(loc);
+  saveDB(DB);
+  closeModal('modal-quick-location');
+  onSaisiesSiteChanged();
+  document.getElementById('saisie-location-select').value = loc.id;
+  onSaisieLocationChanged();
+  renderLocations();
+  renderQRCodes();
+  toast('Emplacement créé : ' + loc.name);
+}
+
+initLogin();
+startRealtimeSync();
+</script>
+</body>
+</html>
